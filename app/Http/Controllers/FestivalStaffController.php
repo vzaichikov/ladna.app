@@ -84,6 +84,7 @@ class FestivalStaffController extends Controller
                 'manageFestivalRegistrations',
                 'manageFestivalSchedule',
                 'manageFestivalFinance',
+                'manageFestivalStreaming',
                 'checkInFestivalTickets',
                 'doorStaff',
             ])->contains(fn (string $ability): bool => (bool) $request->user()?->can($ability, $account));
@@ -490,7 +491,7 @@ class FestivalStaffController extends Controller
     {
         abort_unless(
             $isEventFestivalStaff
-                || collect(['manageFestivals', 'manageFestivalRegistrations', 'manageFestivalSchedule', 'manageFestivalFinance', 'judgeFestivals', 'checkInFestivalTickets', 'doorStaff'])
+                || collect(['manageFestivals', 'manageFestivalRegistrations', 'manageFestivalSchedule', 'manageFestivalFinance', 'manageFestivalStreaming', 'judgeFestivals', 'checkInFestivalTickets', 'doorStaff'])
                     ->contains(fn (string $ability): bool => (bool) $request->user()?->can($ability, $account)),
             403,
         );

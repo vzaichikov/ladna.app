@@ -62,6 +62,8 @@ class TrainerManagementTest extends TestCase
             ->assertSee(__('app.permission_manage_schedule_details'))
             ->assertSee(__('app.permission_correct_closed_classes_details'))
             ->assertSee('id="trainer-permission-manage_schedule"', false)
+            ->assertSee('id="trainer-permission-manage_festival_streaming"', false)
+            ->assertSee(__('app.permission_manage_festival_streaming_details'))
             ->assertSee('id="trainer-permission-correct_closed_classes"', false);
     }
 

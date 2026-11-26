@@ -118,6 +118,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manageFestivalRegistrations', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::ManageFestivalRegistrations));
         Gate::define('manageFestivalSchedule', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::ManageFestivalSchedule));
         Gate::define('manageFestivalFinance', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::ManageFestivalFinance));
+        Gate::define('manageFestivalStreaming', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::ManageFestivalStreaming));
         Gate::define('judgeFestivals', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::JudgeFestivals));
         Gate::define('checkInFestivalTickets', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::CheckInFestivalTickets));
         Gate::define('doorStaff', fn ($user, Account $account): bool => $account->userCan($user, StudioPermission::DoorStaff));

@@ -17,6 +17,7 @@ class FestivalEditionPolicy
             StudioPermission::ManageFestivalRegistrations,
             StudioPermission::ManageFestivalSchedule,
             StudioPermission::ManageFestivalFinance,
+            StudioPermission::ManageFestivalStreaming,
             StudioPermission::JudgeFestivals,
             StudioPermission::CheckInFestivalTickets,
             StudioPermission::DoorStaff,

@@ -40,7 +40,7 @@ class FestivalWorkspaceAccess
             'door_staff' => (bool) $user?->can('doorStaff', $account),
             'event_festival_staff' => $isEventFestivalStaff,
             'timeline_operator' => $canManageSchedule || $isEventFestivalStaff,
-            'stream_administrator' => $canManageFinance || $isEventFestivalStaff,
+            'stream_administrator' => (bool) $user?->can('manageFestivalStreaming', $account) || $isEventFestivalStaff,
         ];
     }
 
@@ -50,7 +50,7 @@ class FestivalWorkspaceAccess
     public function canAccessWorkspace(array $permissions): bool
     {
         return collect($permissions)
-            ->except(['event_festival_staff', 'timeline_operator', 'stream_administrator'])
+            ->except(['event_festival_staff', 'timeline_operator'])
             ->contains(true);
     }
 }

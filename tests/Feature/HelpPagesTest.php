@@ -383,6 +383,8 @@ class HelpPagesTest extends TestCase
                 'assets/help/screenshots/festival-ticket-issuance.png',
             ],
             'festival-online-streaming' => [
+                'Керування онлайн-трансляцією фестивалю',
+                'Фінансове право не відкриває трансляцію',
                 'H.264 CBR 6000 Кбіт/с',
                 'вкладку Превʼю',
                 'натисніть Почати',

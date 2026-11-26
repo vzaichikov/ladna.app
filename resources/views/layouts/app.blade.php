@@ -89,6 +89,7 @@
         \App\Enums\StudioPermission::ManageFestivalRegistrations,
         \App\Enums\StudioPermission::ManageFestivalSchedule,
         \App\Enums\StudioPermission::ManageFestivalFinance,
+        \App\Enums\StudioPermission::ManageFestivalStreaming,
         \App\Enums\StudioPermission::JudgeFestivals,
         \App\Enums\StudioPermission::CheckInFestivalTickets,
         \App\Enums\StudioPermission::DoorStaff,

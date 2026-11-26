@@ -36,7 +36,7 @@ class FestivalOnlineStreamController extends Controller
 
     public function edit(Request $request, Account $account, FestivalEdition $festivalEdition): View
     {
-        $permissions = $this->financePermissions($request, $account, $festivalEdition);
+        $permissions = $this->streamingPermissions($request, $account, $festivalEdition);
         $stream = $festivalEdition->onlineStream()->withCount('entitlements')->first();
 
         return view('festivals.staff.online-stream', [
@@ -52,7 +52,7 @@ class FestivalOnlineStreamController extends Controller
 
     public function status(Request $request, Account $account, FestivalEdition $festivalEdition): JsonResponse
     {
-        $this->financePermissions($request, $account, $festivalEdition);
+        $this->streamingPermissions($request, $account, $festivalEdition);
         $stream = FestivalOnlineStream::query()
             ->whereBelongsTo($account)
             ->whereBelongsTo($festivalEdition, 'edition')
@@ -162,7 +162,7 @@ class FestivalOnlineStreamController extends Controller
 
     public function resetLeases(Request $request, Account $account, FestivalEdition $festivalEdition): RedirectResponse
     {
-        $this->financePermissions($request, $account, $festivalEdition);
+        $this->streamingPermissions($request, $account, $festivalEdition);
         DB::transaction(function () use ($festivalEdition): void {
             $stream = FestivalOnlineStream::query()
                 ->where('festival_edition_id', $festivalEdition->id)
@@ -180,7 +180,7 @@ class FestivalOnlineStreamController extends Controller
 
     public function preview(Request $request, Account $account, FestivalEdition $festivalEdition): RedirectResponse
     {
-        $this->financePermissions($request, $account, $festivalEdition);
+        $this->streamingPermissions($request, $account, $festivalEdition);
         $stream = FestivalOnlineStream::query()
             ->whereBelongsTo($account)
             ->whereBelongsTo($festivalEdition, 'edition')
@@ -211,7 +211,7 @@ class FestivalOnlineStreamController extends Controller
         FestivalEdition $festivalEdition,
         FestivalStreamOverride $override,
     ): RedirectResponse {
-        $this->financePermissions($request, $account, $festivalEdition);
+        $this->streamingPermissions($request, $account, $festivalEdition);
 
         DB::transaction(function () use ($account, $festivalEdition, $override): void {
             $stream = FestivalOnlineStream::query()
@@ -295,7 +295,7 @@ class FestivalOnlineStreamController extends Controller
     }
 
     /** @return array{manage: bool, registrations: bool, schedule: bool, finance: bool, judging: bool, ticket_check_in: bool, door_staff: bool, event_festival_staff: bool, timeline_operator: bool, stream_administrator: bool} */
-    private function financePermissions(Request $request, Account $account, FestivalEdition $edition): array
+    private function streamingPermissions(Request $request, Account $account, FestivalEdition $edition): array
     {
         $this->assertEdition($account, $edition);
         $permissions = $this->workspaceAccess->permissions($request->user(), $account, $edition);

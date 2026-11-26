@@ -96,7 +96,7 @@ class FestivalWorkspaceComposer
                     $this->item('sold-tickets', 'dashboard.accounts.festivals.tickets.sold', 'festival_bought_tickets_tab', 'ticket', $permissions['finance'], $active, $account, $edition),
                     $this->item('scanner', 'dashboard.accounts.festivals.scanner', 'festival_open_scanner', 'qr-code', $permissions['ticket_check_in'] || $permissions['door_staff'], $active, $account, $edition),
                     $this->item('entrance', 'dashboard.accounts.festivals.attendance', 'festival_entrance_monitor', 'scan-line', $permissions['door_staff'], $active, $account, $edition),
-                    $this->item('online-stream', 'dashboard.accounts.festivals.online-stream.edit', 'festival_stream_settings', 'video', $permissions['finance'], $active, $account, $edition),
+                    $this->item('online-stream', 'dashboard.accounts.festivals.online-stream.edit', 'festival_stream_settings', 'video', $permissions['stream_administrator'], $active, $account, $edition),
                 ],
             ],
             [

@@ -25,6 +25,7 @@ enum StudioPermission: string
     case ManageFestivalRegistrations = 'manage_festival_registrations';
     case ManageFestivalSchedule = 'manage_festival_schedule';
     case ManageFestivalFinance = 'manage_festival_finance';
+    case ManageFestivalStreaming = 'manage_festival_streaming';
     case JudgeFestivals = 'judge_festivals';
     case CheckInFestivalTickets = 'check_in_festival_tickets';
     case DoorStaff = 'door_staff';
@@ -69,6 +70,7 @@ enum StudioPermission: string
             self::ManageFestivalRegistrations,
             self::ManageFestivalSchedule,
             self::ManageFestivalFinance,
+            self::ManageFestivalStreaming,
             self::JudgeFestivals,
             self::CheckInFestivalTickets,
             self::DoorStaff,
@@ -93,7 +95,8 @@ enum StudioPermission: string
             self::ManageStudioCashflow,
             self::ViewStudioFinancialReports,
             self::ManageStudioPayroll,
-            self::ManageFestivalFinance => 'critical',
+            self::ManageFestivalFinance,
+            self::ManageFestivalStreaming => 'critical',
             self::ManageStudioSettings,
             self::ManageTrainers,
             self::ManageCustomerClassPasses,

@@ -19,7 +19,10 @@ use Throwable;
 
 class FestivalStreamAccessService
 {
-    public function __construct(private readonly AccountSubscriptionAccess $subscriptionAccess) {}
+    public function __construct(
+        private readonly AccountSubscriptionAccess $subscriptionAccess,
+        private readonly FestivalWorkspaceAccess $workspaceAccess,
+    ) {}
 
     public function acquireLease(FestivalStreamEntitlement $entitlement, FestivalPortalUser $portalUser, string $ip): FestivalStreamEntitlement
     {
@@ -287,7 +290,7 @@ class FestivalStreamAccessService
             || ! $stream->account
             || ! $stream->edition
             || $stream->edition->account_id !== $stream->account_id
-            || ! $user->can('manageFestivalFinance', $stream->account)) {
+            || ! $this->workspaceAccess->permissions($user, $stream->account, $stream->edition)['stream_administrator']) {
             $this->deny();
         }
 

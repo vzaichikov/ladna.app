@@ -240,7 +240,7 @@ class FestivalOnlineStreamingTest extends TestCase
         $this->assertTrue($stream->is_enabled);
     }
 
-    public function test_finance_staff_manually_start_and_stop_playback_with_tenant_and_enablement_guards(): void
+    public function test_authorized_staff_manually_start_and_stop_playback_with_tenant_and_enablement_guards(): void
     {
         [$account, $edition, $owner] = $this->festival();
         $stream = FestivalOnlineStream::factory()->for($edition, 'edition')->create([
@@ -301,7 +301,7 @@ class FestivalOnlineStreamingTest extends TestCase
         $this->assertSame(FestivalStreamOverride::Closed, $stream->playback_override);
     }
 
-    public function test_finance_staff_can_preview_the_real_stream_without_a_ticket_schedule_or_ip_limit(): void
+    public function test_authorized_staff_can_preview_the_real_stream_without_a_ticket_schedule_or_ip_limit(): void
     {
         [$account, $edition, $owner] = $this->festival();
         $stream = FestivalOnlineStream::factory()->enabled()->for($edition, 'edition')->create([
@@ -361,7 +361,7 @@ class FestivalOnlineStreamingTest extends TestCase
         }
     }
 
-    public function test_staff_preview_requires_finance_permission_and_is_revoked_when_access_or_stream_is_disabled(): void
+    public function test_staff_preview_requires_streaming_permission_and_is_revoked_when_access_or_stream_is_disabled(): void
     {
         [$account, $edition, $owner] = $this->festival();
         $stream = FestivalOnlineStream::factory()->enabled()->for($edition, 'edition')->create(['account_id' => $account->id]);
@@ -444,7 +444,7 @@ class FestivalOnlineStreamingTest extends TestCase
             ->assertSee($previewUrl, false);
     }
 
-    public function test_finance_staff_can_poll_live_mediamtx_status_without_exposing_other_paths_or_accounts(): void
+    public function test_authorized_staff_can_poll_live_mediamtx_status_without_exposing_other_paths_or_accounts(): void
     {
         [$account, $edition, $owner] = $this->festival();
         $stream = FestivalOnlineStream::factory()->enabled()->for($edition, 'edition')->create(['account_id' => $account->id]);

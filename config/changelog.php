@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.186.0',
+                'date' => '2026-11-26',
+                'title' => 'Separate Festival streaming and finance permissions',
+                'items' => [
+                    'Grant staff access to stream settings, preview, start and stop controls, and viewer connections without giving access to payments or refunds.',
+                    'Festival finance permission no longer grants streaming access. Select the streaming permission separately for staff who need both.',
+                ],
+                'meta' => 'Festival streaming permissions release.',
+            ],
+            [
                 'version' => '0.185.0',
                 'date' => '2026-11-18',
                 'title' => 'Performance order numbers in Festival Programs',
@@ -1786,6 +1796,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.186.0',
+                'date' => '2026-11-26',
+                'title' => 'Окремі права на трансляцію та фінанси фестивалю',
+                'items' => [
+                    'Надавайте працівникам доступ до налаштувань, прев’ю, запуску, зупинки трансляції та підключень глядачів без доступу до платежів і повернень.',
+                    'Право керування фінансами фестивалю більше не відкриває трансляцію. Якщо працівнику потрібні обидва доступи, окремо виберіть право керування онлайн-трансляцією.',
+                ],
+                'meta' => 'Реліз окремих прав на трансляцію фестивалю.',
+            ],
             [
                 'version' => '0.185.0',
                 'date' => '2026-11-18',

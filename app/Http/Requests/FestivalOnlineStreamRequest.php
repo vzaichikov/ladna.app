@@ -25,7 +25,7 @@ class FestivalOnlineStreamRequest extends FormRequest
             return false;
         }
 
-        if ((bool) $this->user()?->can('manageFestivalFinance', $account)) {
+        if ((bool) $this->user()?->can('manageFestivalStreaming', $account)) {
             return true;
         }
 
