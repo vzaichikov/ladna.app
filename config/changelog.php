@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.186.1',
+                'date' => '2026-11-26',
+                'title' => 'Browser component updates',
+                'items' => ['Updated the interface and video player components, with security fixes for the asset build tools.'],
+                'meta' => 'Dependency maintenance release.',
+            ],
+            [
                 'version' => '0.186.0',
                 'date' => '2026-11-26',
                 'title' => 'Separate Festival streaming and finance permissions',
@@ -1796,6 +1803,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.186.1',
+                'date' => '2026-11-26',
+                'title' => 'Оновлення компонентів інтерфейсу',
+                'items' => ['Оновлено компоненти інтерфейсу та відеоплеєра, виправлено вразливості інструментів збірки.'],
+                'meta' => 'Технічне оновлення залежностей.',
+            ],
             [
                 'version' => '0.186.0',
                 'date' => '2026-11-26',
