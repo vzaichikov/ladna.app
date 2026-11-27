@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.186.2',
+                'date' => '2026-11-27',
+                'title' => 'Battle Meter rehearsals in private festivals',
+                'items' => ['Connect Battle Meter to private festival rehearsals with your studio API key while keeping the festival hidden from public pages.'],
+                'meta' => 'Private Festival Battle Meter access.',
+            ],
+            [
                 'version' => '0.186.1',
                 'date' => '2026-11-26',
                 'title' => 'Browser component updates',
@@ -1803,6 +1810,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.186.2',
+                'date' => '2026-11-27',
+                'title' => 'Репетиції Battle Meter у приватних фестивалях',
+                'items' => ['Підключайте Battle Meter до репетицій у приватних фестивалях за API-ключем студії, залишаючи фестиваль прихованим на публічних сторінках.'],
+                'meta' => 'Доступ Battle Meter до приватних фестивалів.',
+            ],
             [
                 'version' => '0.186.1',
                 'date' => '2026-11-26',

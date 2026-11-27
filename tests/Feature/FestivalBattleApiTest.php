@@ -38,7 +38,7 @@ class FestivalBattleApiTest extends TestCase
     {
         [$account, $edition, $category, $match] = $this->festivalMatch();
         $token = $this->token($account);
-        $draftEdition = FestivalEdition::factory()->for(FestivalSeries::factory()->for($account))->create(['account_id' => $account->id]);
+        $draftEdition = FestivalEdition::factory()->for(FestivalSeries::factory()->for($account))->create(['account_id' => $account->id, 'is_private' => true]);
         $draftCategory = FestivalCategory::factory()->for($draftEdition)->create(['account_id' => $account->id, 'competition_format' => 'knockout']);
         $draftEntryA = $this->entry($draftCategory);
         $draftEntryB = $this->entry($draftCategory);
@@ -77,26 +77,37 @@ class FestivalBattleApiTest extends TestCase
             ->assertJsonMissingPath('data.0.judge_votes.identities');
     }
 
-    public function test_private_edition_matches_are_hidden_and_cannot_receive_audience_scores(): void
+    public function test_private_rehearsals_are_operable_with_the_account_token_but_stay_hidden_publicly(): void
     {
         [$account, $edition, , $match] = $this->festivalMatch();
         $token = $this->token($account);
-        $edition->update(['is_private' => true]);
+        $edition->update(['is_private' => true, 'show_on_studio_page' => false]);
 
-        $this->withToken($token->tokenValue())->getJson(route('api.v1.festival-battles.matches.index'))
-            ->assertOk()->assertJsonCount(0, 'data');
+        foreach (['published', 'in_progress'] as $status) {
+            $edition->update(['status' => $status]);
+            $this->withToken($token->tokenValue())->getJson(route('api.v1.festival-battles.matches.index'))
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $match->id);
+        }
         $this->withToken($token->tokenValue())->getJson(route('api.v1.festival-battles.matches.show', $match))
-            ->assertNotFound();
+            ->assertOk()->assertJsonPath('data.id', $match->id);
+        $this->judgeVotes($match, ['a', 'a', 'b', 'b']);
         $this->withToken($token->tokenValue())->putJson(route('api.v1.festival-battles.matches.audience-score.update', $match), [
             'audience_score_a' => 400000,
             'audience_score_b' => 600000,
-        ])->assertNotFound();
-        $this->assertNull($match->refresh()->audience_score_a);
+        ])->assertOk()->assertJsonPath('data.state', 'completed')->assertJsonPath('data.winner.id', $match->entry_b_id);
+        $this->withToken($token->tokenValue())->getJson(route('api.v1.festival-battles.matches.show', $match))
+            ->assertOk()->assertJsonPath('data.state', 'completed');
+        $this->get(route('public.festivals.show', [$account->slug, $edition->slug]))->assertNotFound();
+        $this->get(route('public.festivals.index', $account->slug))->assertOk()->assertDontSee($edition->title);
+        $this->get(route('public.studio', $account->slug))->assertOk()->assertDontSee($edition->title);
+        $this->assertTrue($edition->refresh()->is_private);
+        $this->assertFalse($edition->show_on_studio_page);
     }
 
     public function test_token_authentication_ability_capability_and_tenant_boundaries_fail_closed(): void
     {
-        [$account, , , $match] = $this->festivalMatch();
+        [$account, $edition, , $match] = $this->festivalMatch();
+        $edition->update(['is_private' => true]);
         $wrongAbilityToken = app(AccountApiTokenIssuer::class)->issue($account, 'Wrong scope', [AccountApiTokenAbility::McpRead]);
 
         $this->getJson(route('api.v1.festival-battles.matches.index'))->assertUnauthorized();
@@ -116,6 +127,13 @@ class FestivalBattleApiTest extends TestCase
         $this->withToken($otherToken->tokenValue())
             ->getJson(route('api.v1.festival-battles.matches.show', $match))
             ->assertNotFound();
+        $this->withToken($otherToken->tokenValue())
+            ->getJson(route('api.v1.festival-battles.matches.index'))
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->withToken($otherToken->tokenValue())
+            ->putJson(route('api.v1.festival-battles.matches.audience-score.update', $match), $this->scores())
+            ->assertNotFound();
+        $this->assertNull($match->refresh()->audience_votes_a);
 
         $account->update(['enable_festivals' => false]);
         $this->withToken($this->token($account)->tokenValue())
