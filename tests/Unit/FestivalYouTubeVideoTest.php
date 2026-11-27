@@ -56,7 +56,7 @@ class FestivalYouTubeVideoTest extends TestCase
     public function test_it_builds_only_canonical_server_owned_urls(): void
     {
         $this->assertSame('https://www.youtube.com/watch?v=dQw4w9WgXcQ', FestivalYouTubeVideo::watchUrl('dQw4w9WgXcQ'));
-        $this->assertSame('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0', FestivalYouTubeVideo::embedUrl('dQw4w9WgXcQ'));
+        $this->assertSame('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&playsinline=1&rel=0&controls=1&fs=1', FestivalYouTubeVideo::embedUrl('dQw4w9WgXcQ'));
         $this->assertSame('', FestivalYouTubeVideo::embedUrl('invalid'));
     }
 }

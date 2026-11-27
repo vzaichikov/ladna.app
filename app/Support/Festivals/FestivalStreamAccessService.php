@@ -24,12 +24,12 @@ class FestivalStreamAccessService
         private readonly FestivalWorkspaceAccess $workspaceAccess,
     ) {}
 
-    public function acquireLease(FestivalStreamEntitlement $entitlement, FestivalPortalUser $portalUser, string $ip): FestivalStreamEntitlement
+    public function acquireLease(FestivalStreamEntitlement $entitlement, FestivalPortalUser $portalUser, string $ip, bool $requireOpen = true): FestivalStreamEntitlement
     {
         $normalizedIp = $this->normalizeIp($ip);
         $ipHash = $this->hashIp($normalizedIp);
 
-        return DB::transaction(function () use ($entitlement, $portalUser, $ipHash): FestivalStreamEntitlement {
+        return DB::transaction(function () use ($entitlement, $portalUser, $ipHash, $requireOpen): FestivalStreamEntitlement {
             $stream = FestivalOnlineStream::query()->whereKey($entitlement->festival_online_stream_id)->lockForUpdate()->firstOrFail();
             $entitlement = FestivalStreamEntitlement::query()
                 ->whereKey($entitlement->id)
@@ -37,7 +37,7 @@ class FestivalStreamAccessService
                 ->lockForUpdate()
                 ->firstOrFail()
                 ->setRelation('stream', $stream);
-            $this->assertAccessible($entitlement, $portalUser);
+            $this->assertAccessible($entitlement, $portalUser, $requireOpen);
             FestivalStreamIpLease::query()
                 ->where('festival_stream_entitlement_id', $entitlement->id)
                 ->where('expires_at', '<=', now())
@@ -87,14 +87,14 @@ class FestivalStreamAccessService
         ]);
     }
 
-    public function consumeBootstrapToken(string $token, string $ip): FestivalStreamEntitlement
+    public function consumeBootstrapToken(string $token, string $ip, bool $requireOpen = true): FestivalStreamEntitlement
     {
         $payload = $this->decrypt($token, 'bootstrap', $ip);
         $entitlement = FestivalStreamEntitlement::query()->findOrFail((int) $payload['entitlement_id']);
         if ($entitlement->festival_portal_user_id !== (int) $payload['portal_user_id']) {
             $this->deny();
         }
-        $this->assertAccessible($entitlement);
+        $this->assertAccessible($entitlement, requireOpen: $requireOpen);
         $this->assertLease($entitlement, (string) $payload['ip_hash']);
 
         return $entitlement->loadMissing('stream');
@@ -115,12 +115,12 @@ class FestivalStreamAccessService
         ]);
     }
 
-    public function consumeBootstrapCredential(string $token, string $ip): FestivalStreamViewer
+    public function consumeBootstrapCredential(string $token, string $ip, bool $requireOpen = true): FestivalStreamViewer
     {
         $payload = $this->decryptPayload($token, $ip);
 
         if (($payload['type'] ?? null) === 'bootstrap') {
-            $entitlement = $this->consumeBootstrapToken($token, $ip)
+            $entitlement = $this->consumeBootstrapToken($token, $ip, $requireOpen)
                 ->loadMissing(['account', 'stream']);
 
             return new FestivalStreamViewer($entitlement->account, $entitlement->stream, $entitlement);
@@ -172,7 +172,7 @@ class FestivalStreamAccessService
         ]);
     }
 
-    public function authorizeViewerCookie(string $token, string $path, string $ip): FestivalStreamEntitlement
+    public function authorizeViewerCookie(string $token, string $path, string $ip, bool $requireOpen = true): FestivalStreamEntitlement
     {
         $payload = $this->decrypt($token, 'viewer', $ip);
         if (! hash_equals((string) $payload['path'], $path)) {
@@ -183,7 +183,7 @@ class FestivalStreamAccessService
             ->whereKey((int) $payload['entitlement_id'])
             ->value('festival_online_stream_id');
 
-        return DB::transaction(function () use ($payload, $streamId): FestivalStreamEntitlement {
+        return DB::transaction(function () use ($payload, $streamId, $requireOpen): FestivalStreamEntitlement {
             $stream = FestivalOnlineStream::query()->whereKey($streamId)->lockForUpdate()->firstOrFail();
             $entitlement = FestivalStreamEntitlement::query()
                 ->whereKey((int) $payload['entitlement_id'])
@@ -194,7 +194,7 @@ class FestivalStreamAccessService
             if ($entitlement->festival_portal_user_id !== (int) $payload['portal_user_id']) {
                 $this->deny();
             }
-            $this->assertAccessible($entitlement);
+            $this->assertAccessible($entitlement, requireOpen: $requireOpen);
             $lease = $this->assertLease($entitlement, (string) $payload['ip_hash'], true);
             if ($lease->last_seen_at->lte(now()->subSeconds(30))) {
                 $lease->forceFill([
@@ -207,12 +207,12 @@ class FestivalStreamAccessService
         }, 3);
     }
 
-    public function authorizeViewerCredential(string $token, string $path, string $ip): FestivalStreamViewer
+    public function authorizeViewerCredential(string $token, string $path, string $ip, bool $requireOpen = true): FestivalStreamViewer
     {
         $payload = $this->decryptPayload($token);
 
         if (($payload['type'] ?? null) === 'viewer') {
-            $entitlement = $this->authorizeViewerCookie($token, $path, $ip)
+            $entitlement = $this->authorizeViewerCookie($token, $path, $ip, $requireOpen)
                 ->loadMissing(['account', 'stream']);
 
             return new FestivalStreamViewer($entitlement->account, $entitlement->stream, $entitlement);

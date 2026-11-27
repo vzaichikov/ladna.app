@@ -33,12 +33,14 @@ use App\Support\Payments\PaymentCallbackResult;
 use App\Support\Payments\PaymentCallbackStatus;
 use App\Support\Payments\PaymentGatewayRegistry;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Mockery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class FestivalOnlineStreamingTest extends TestCase
@@ -646,6 +648,155 @@ class FestivalOnlineStreamingTest extends TestCase
             ->assertDontSee('data-customer-footer-locale-switcher', false);
     }
 
+    #[DataProvider('streamProviders')]
+    public function test_paid_viewers_can_wait_before_playback_and_follow_manual_start_and_stop(FestivalStreamProvider $provider): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-27 16:00:00', 'UTC'));
+        [$account, $edition] = $this->festival();
+        $edition->update(['starts_at' => now()->addDays(2)]);
+        $edition->media()->create([
+            'account_id' => $account->id,
+            'kind' => 'image',
+            'external_url' => 'https://example.test/festival-cover.jpg',
+            'is_cover' => true,
+        ]);
+        $stream = FestivalOnlineStream::factory()->enabled()->youtube()->for($edition, 'edition')->create([
+            'account_id' => $account->id,
+            'provider' => $provider,
+            'playback_override' => FestivalStreamOverride::Closed,
+        ]);
+        $type = FestivalAdmissionType::factory()->online($stream)->create();
+        $guest = FestivalPortalUser::factory()->guest()->for($account)->create();
+        [$order, $entitlement] = $this->issuedOnlineOrder($stream, $type, $guest);
+        $access = app(FestivalStreamAccessService::class);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40']);
+
+        $watch = $this->get(route('public.festival-orders.stream.watch', [$account->slug, $order->access_token_encrypted, $entitlement]));
+        $this->assertStringStartsWith('https://stream.ladna.test/festival-stream/bootstrap?token=', $watch->headers->get('Location'));
+        parse_str(parse_url($watch->headers->get('Location'), PHP_URL_QUERY), $query);
+        $cookieName = $access->viewerCookieName($stream->path);
+        $bootstrap = $this->get(route('festival.stream.bootstrap', ['token' => $query['token']]))
+            ->assertRedirect('/festival-stream/watch/'.$stream->path)
+            ->assertCookie($cookieName);
+        $this->withCookie($cookieName, $bootstrap->getCookie($cookieName)->getValue());
+        $playerUrl = route('festival.stream.player', $stream->path);
+        $heartbeatUrl = route('festival.stream.heartbeat', $stream->path);
+
+        $this->get($playerUrl)->assertOk()
+            ->assertSee('data-festival-stream-waiting', false)
+            ->assertSee('https://example.test/festival-cover.jpg', false)
+            ->assertSee('data-festival-stream-countdown', false)
+            ->assertSee('2026-11-29T18:00:00+02:00', false)
+            ->assertSee('href="'.route('public.festival-orders.stream.watch', [$account->slug, $order->access_token_encrypted, $entitlement]).'"', false)
+            ->assertDontSee('<iframe', false)
+            ->assertDontSee('<video', false)
+            ->assertDontSee($stream->youtube_video_id, false)
+            ->assertDontSee('/hls/', false);
+        $this->get($heartbeatUrl)->assertNoContent()->assertHeader('X-Festival-Stream-Open', '0');
+        $this->withHeaders([
+            'X-Festival-Stream-Secret' => 'test-internal-secret',
+            'X-Festival-Stream-Path' => $stream->path,
+            'X-Original-Client-IP' => '203.0.113.40',
+        ])->get(route('internal.festival-stream.authorize'))->assertForbidden();
+
+        $stream->update(['playback_override' => FestivalStreamOverride::Open]);
+        $this->get($heartbeatUrl)->assertNoContent()->assertHeader('X-Festival-Stream-Open', '1');
+        $live = $this->get($playerUrl)->assertOk()
+            ->assertDontSee('data-festival-stream-waiting', false)
+            ->assertSee('data-festival-stream-player', false)
+            ->assertDontSee(__('app.festival_stream_youtube_sharing_limit'));
+        if ($provider === FestivalStreamProvider::YouTube) {
+            $live->assertSee('allowfullscreen', false)
+                ->assertSee('allow="autoplay; encrypted-media; picture-in-picture; fullscreen"', false);
+        } else {
+            $live->assertSee('controls autoplay playsinline', false);
+        }
+
+        $stream->update(['playback_override' => FestivalStreamOverride::Closed]);
+        $this->get($heartbeatUrl)->assertNoContent()->assertHeader('X-Festival-Stream-Open', '0');
+        $waiting = $this->get($playerUrl)->assertOk()->assertSee('data-festival-stream-waiting', false)->assertDontSee('<iframe', false)->assertDontSee('<video', false);
+        $this->travel(9)->hours();
+        $this->get($heartbeatUrl)->assertForbidden();
+        $refresh = $this->get($waiting->viewData('refreshUrl'));
+        $this->assertStringStartsWith('https://stream.ladna.test/festival-stream/bootstrap?token=', $refresh->headers->get('Location'));
+        parse_str(parse_url($refresh->headers->get('Location'), PHP_URL_QUERY), $refreshQuery);
+        $this->get(route('festival.stream.bootstrap', ['token' => $refreshQuery['token']]))
+            ->assertRedirect('/festival-stream/watch/'.$stream->path)->assertCookie($cookieName);
+    }
+
+    /** @return array<string, array{FestivalStreamProvider}> */
+    public static function streamProviders(): array
+    {
+        return [
+            'YouTube' => [FestivalStreamProvider::YouTube],
+            'MediaMTX' => [FestivalStreamProvider::MediaMtx],
+        ];
+    }
+
+    public function test_waiting_page_after_scheduled_start_has_no_countdown_or_inactive_hero(): void
+    {
+        [$account, $edition] = $this->festival();
+        $edition->update(['starts_at' => now()->subHour()]);
+        $edition->media()->create([
+            'account_id' => $account->id,
+            'kind' => 'image',
+            'external_url' => 'https://example.test/inactive-cover.jpg',
+            'is_cover' => true,
+            'is_active' => false,
+        ]);
+        $stream = FestivalOnlineStream::factory()->enabled()->youtube()->for($edition, 'edition')->create(['account_id' => $account->id]);
+        $type = FestivalAdmissionType::factory()->online($stream)->create();
+        $guest = FestivalPortalUser::factory()->guest()->for($account)->create();
+        [, $entitlement] = $this->issuedOnlineOrder($stream, $type, $guest);
+        $access = app(FestivalStreamAccessService::class);
+        $access->acquireLease($entitlement, $guest, '203.0.113.40');
+        $cookie = $access->viewerCookie($entitlement, '203.0.113.40');
+        $stream->update(['playback_override' => FestivalStreamOverride::Automatic]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40'])
+            ->withCookie($access->viewerCookieName($stream->path), $cookie)
+            ->get(route('festival.stream.player', $stream->path))->assertOk()
+            ->assertSee('data-festival-stream-waiting', false)
+            ->assertDontSee('data-festival-stream-countdown ', false)
+            ->assertDontSee('inactive-cover.jpg', false)
+            ->assertDontSee('<iframe', false);
+    }
+
+    #[DataProvider('waitingAccessRevocations')]
+    public function test_waiting_page_and_heartbeat_reject_revoked_access(string $revocation): void
+    {
+        [$account, $edition] = $this->festival();
+        $stream = FestivalOnlineStream::factory()->enabled()->youtube()->for($edition, 'edition')->create(['account_id' => $account->id]);
+        $type = FestivalAdmissionType::factory()->online($stream)->create();
+        $guest = FestivalPortalUser::factory()->guest()->for($account)->create();
+        [$order, $entitlement] = $this->issuedOnlineOrder($stream, $type, $guest);
+        $access = app(FestivalStreamAccessService::class);
+        $access->acquireLease($entitlement, $guest, '203.0.113.40');
+        $cookie = $access->viewerCookie($entitlement, '203.0.113.40');
+        $stream->update(['playback_override' => FestivalStreamOverride::Closed]);
+        match ($revocation) {
+            'private' => $edition->update(['is_private' => true]),
+            'guest' => $guest->update(['is_active' => false]),
+            'disabled' => $stream->update(['is_enabled' => false]),
+            'capability' => $account->update(['enable_festivals' => false]),
+            'ticket' => $entitlement->ticket->update(['status' => FestivalTicketStatus::Voided]),
+            'refund' => $order->update(['status' => FestivalTicketOrderStatus::Refunded]),
+            'lease' => $entitlement->leases()->delete(),
+        };
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.40'])
+            ->withCookie($access->viewerCookieName($stream->path), $cookie);
+        $this->get(route('festival.stream.player', $stream->path))->assertForbidden();
+        $this->get(route('festival.stream.heartbeat', $stream->path))->assertForbidden();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function waitingAccessRevocations(): array
+    {
+        return collect(['private', 'guest', 'disabled', 'capability', 'ticket', 'refund', 'lease'])
+            ->mapWithKeys(fn (string $reason): array => [$reason => [$reason]])->all();
+    }
+
     public function test_minted_viewer_access_is_revoked_with_account_capability_or_subscription(): void
     {
         [$account, $edition] = $this->festival();
@@ -854,7 +1005,7 @@ class FestivalOnlineStreamingTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Security-Policy', "frame-src https://www.youtube-nocookie.com; frame-ancestors 'self' ".rtrim((string) config('app.url'), '/'))
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&amp;playsinline=1&amp;rel=0', false)
+            ->assertSee('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1&amp;fs=1', false)
             ->assertSee('data-stream-provider="youtube"', false)
             ->assertSee('sandbox="allow-scripts allow-same-origin allow-presentation"', false)
             ->assertDontSee('/hls/'.$stream->path, false)

@@ -67,7 +67,7 @@ class FestivalYouTubeVideo
     public static function embedUrl(?string $videoId): string
     {
         return self::validId($videoId)
-            ? 'https://www.youtube-nocookie.com/embed/'.rawurlencode($videoId).'?autoplay=1&playsinline=1&rel=0'
+            ? 'https://www.youtube-nocookie.com/embed/'.rawurlencode($videoId).'?autoplay=1&playsinline=1&rel=0&controls=1&fs=1'
             : '';
     }
 

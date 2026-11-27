@@ -2,16 +2,19 @@ import Hls from 'hls.js';
 
 export function initFestivalStreamPlayer() {
     const player = document.querySelector('[data-festival-stream-player]');
+    const waiting = document.querySelector('[data-festival-stream-waiting]');
+    const stream = player ?? waiting;
 
-    if (!(player instanceof HTMLElement)) {
+    if (!(stream instanceof HTMLElement)) {
         return;
     }
 
-    const playlistUrl = player.dataset.playlistUrl;
-    const heartbeatUrl = player.dataset.heartbeatUrl;
+    const playlistUrl = stream.dataset.playlistUrl;
+    const heartbeatUrl = stream.dataset.heartbeatUrl;
     const error = document.querySelector('[data-festival-stream-error]');
     let hls = null;
     let heartbeatTimer = null;
+    let countdownTimer = null;
     let stopped = false;
 
     const stopPlayback = () => {
@@ -23,6 +26,9 @@ export function initFestivalStreamPlayer() {
         if (heartbeatTimer) {
             window.clearInterval(heartbeatTimer);
         }
+        if (countdownTimer) {
+            window.clearInterval(countdownTimer);
+        }
         hls?.destroy();
         if (player instanceof HTMLVideoElement) {
             player.pause();
@@ -33,6 +39,23 @@ export function initFestivalStreamPlayer() {
         }
         error?.classList.remove('hidden');
     };
+
+    const countdown = waiting?.querySelector('[data-festival-stream-countdown]');
+    const startsAt = Date.parse(countdown?.dataset.startsAt ?? '');
+    if (countdown && Number.isFinite(startsAt)) {
+        const updateCountdown = () => {
+            const remaining = Math.max(0, Math.ceil((startsAt - Date.now()) / 1000));
+            countdown.textContent = [Math.floor(remaining / 3600), Math.floor((remaining % 3600) / 60), remaining % 60]
+                .map((value) => String(value).padStart(2, '0')).join(':');
+            if (remaining === 0) {
+                waiting.querySelector('[data-festival-stream-countdown-panel]').hidden = true;
+                waiting.querySelector('[data-festival-stream-waiting-message]').hidden = false;
+                window.clearInterval(countdownTimer);
+            }
+        };
+        countdownTimer = window.setInterval(updateCountdown, 1000);
+        updateCountdown();
+    }
 
     if (player instanceof HTMLVideoElement) {
         if (!playlistUrl) {
@@ -61,9 +84,14 @@ export function initFestivalStreamPlayer() {
     if (heartbeatUrl) {
         const heartbeat = async () => {
             try {
-                const response = await fetch(heartbeatUrl, { credentials: 'same-origin' });
+                const response = await fetch(heartbeatUrl, { credentials: 'same-origin', cache: 'no-store' });
                 if (!response.ok) {
                     throw new Error('Festival stream authorization expired.');
+                }
+                const playbackOpen = response.headers.get('X-Festival-Stream-Open');
+                if ((waiting && playbackOpen === '1') || (player && playbackOpen === '0')) {
+                    stopPlayback();
+                    window.location.reload();
                 }
             } catch {
                 stopPlayback();

@@ -27,7 +27,7 @@ class FestivalStreamAccessController extends Controller
     public function watch(Request $request, string $accountSlug, string $accessToken, FestivalStreamEntitlement $festivalStreamEntitlement): RedirectResponse
     {
         [, $portalUser] = $this->orderGuest($request, $accountSlug, $accessToken, $festivalStreamEntitlement);
-        $entitlement = $this->access->acquireLease($festivalStreamEntitlement, $portalUser, (string) $request->ip());
+        $entitlement = $this->access->acquireLease($festivalStreamEntitlement, $portalUser, (string) $request->ip(), requireOpen: false);
         $token = $this->access->bootstrapToken($entitlement, (string) $request->ip());
         $gateway = rtrim((string) config('services.festival_stream.public_url'), '/');
         abort_if($gateway === '', 503, __('app.festival_stream_unavailable'));
@@ -38,7 +38,7 @@ class FestivalStreamAccessController extends Controller
     public function bootstrap(Request $request): RedirectResponse
     {
         try {
-            $viewer = $this->access->consumeBootstrapCredential((string) $request->query('token'), (string) $request->ip());
+            $viewer = $this->access->consumeBootstrapCredential((string) $request->query('token'), (string) $request->ip(), requireOpen: false);
         } catch (ModelNotFoundException|ValidationException) {
             abort(403, __('app.festival_stream_unavailable'));
         }
@@ -63,12 +63,15 @@ class FestivalStreamAccessController extends Controller
     public function player(Request $request, string $path): Response
     {
         $viewer = $this->authorizeCookie($request, $path);
-        $viewer->stream->loadMissing('edition');
+        $viewer->stream->loadMissing(['edition.coverMedia', 'edition.mobileCoverMedia']);
+        $playbackOpen = $viewer->isStaffPreview || $viewer->stream->isOpen();
+        $edition = $viewer->stream->edition;
+        $startsAt = $edition->starts_at->copy()->timezone($edition->timezone);
         $publicUrl = rtrim((string) config('services.festival_stream.public_url'), '/');
-        $youtubeEmbedUrl = $viewer->stream->provider === FestivalStreamProvider::YouTube
+        $youtubeEmbedUrl = $playbackOpen && $viewer->stream->provider === FestivalStreamProvider::YouTube
             ? FestivalYouTubeVideo::embedUrl($viewer->stream->youtube_video_id)
             : '';
-        abort_if($viewer->stream->provider === FestivalStreamProvider::YouTube && $youtubeEmbedUrl === '', 503, __('app.festival_stream_unavailable'));
+        abort_if($playbackOpen && $viewer->stream->provider === FestivalStreamProvider::YouTube && $youtubeEmbedUrl === '', 503, __('app.festival_stream_unavailable'));
         $contentSecurityPolicy = "frame-ancestors 'self' ".rtrim((string) config('app.url'), '/');
         if ($viewer->stream->provider === FestivalStreamProvider::YouTube) {
             $contentSecurityPolicy = 'frame-src https://www.youtube-nocookie.com; '.$contentSecurityPolicy;
@@ -80,7 +83,19 @@ class FestivalStreamAccessController extends Controller
             'isEmbed' => $viewer->isStaffPreview,
             'isStaffPreview' => $viewer->isStaffPreview,
             'stream' => $viewer->stream,
-            'playlistUrl' => $viewer->stream->provider === FestivalStreamProvider::MediaMtx
+            'playbackOpen' => $playbackOpen,
+            'heroUrl' => ($edition->coverMedia ?? $edition->mobileCoverMedia)?->url(),
+            'mobileHeroUrl' => $edition->mobileCoverMedia?->url(),
+            'startsAt' => $startsAt,
+            'countdownSeconds' => max(0, (int) now()->diffInSeconds($startsAt, false)),
+            'refreshUrl' => $viewer->entitlement
+                ? rtrim((string) config('app.url'), '/').route('public.festival-orders.stream.watch', [
+                    $viewer->account->slug,
+                    $viewer->entitlement->ticket->order->access_token_encrypted,
+                    $viewer->entitlement,
+                ], absolute: false)
+                : $request->url(),
+            'playlistUrl' => $playbackOpen && $viewer->stream->provider === FestivalStreamProvider::MediaMtx
                 ? $publicUrl.'/hls/'.rawurlencode($path).'/index.m3u8'
                 : '',
             'youtubeEmbedUrl' => $youtubeEmbedUrl,
@@ -88,14 +103,18 @@ class FestivalStreamAccessController extends Controller
         ])->withHeaders([
             'Content-Security-Policy' => $contentSecurityPolicy,
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
 
     public function heartbeat(Request $request, string $path): Response
     {
-        $this->authorizeCookie($request, $path);
+        $viewer = $this->authorizeCookie($request, $path);
 
-        return response()->noContent();
+        return response()->noContent()->withHeaders([
+            'X-Festival-Stream-Open' => $viewer->isStaffPreview || $viewer->stream->isOpen() ? '1' : '0',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
     }
 
     public function release(Request $request, string $accountSlug, string $accessToken, FestivalStreamEntitlement $festivalStreamEntitlement): RedirectResponse
@@ -168,7 +187,7 @@ class FestivalStreamAccessController extends Controller
         abort_if($cookie === '', 403, __('app.festival_stream_unavailable'));
 
         try {
-            return $this->access->authorizeViewerCredential($cookie, $path, (string) $request->ip());
+            return $this->access->authorizeViewerCredential($cookie, $path, (string) $request->ip(), requireOpen: false);
         } catch (ModelNotFoundException|ValidationException) {
             abort(403, __('app.festival_stream_unavailable'));
         }
