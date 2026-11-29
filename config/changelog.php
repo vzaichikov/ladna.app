@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.193.1',
+                'date' => '2026-11-29',
+                'title' => 'Consistent Festival judging cards',
+                'items' => ['Participants without a photo now display the Ladna mascot, keeping judging cards aligned.'],
+                'meta' => 'Festival judge participant photo placeholder.',
+            ],
+            [
                 'version' => '0.193.0',
                 'date' => '2026-11-29',
                 'title' => 'Delete mistaken or test Festival battle pairs',
@@ -1915,6 +1922,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.193.1',
+                'date' => '2026-11-29',
+                'title' => 'Однакове оформлення карток у суддівстві',
+                'items' => ['Для учасників без фото відображається маскот Ladna, щоб картки в суддівському інтерфейсі мали однакове компонування.'],
+                'meta' => 'Зображення маскота замість відсутнього фото учасника.',
+            ],
             [
                 'version' => '0.193.0',
                 'date' => '2026-11-29',

@@ -125,6 +125,13 @@
                                             >
                                         @endforeach
                                     </div>
+                                @else
+                                    <img
+                                        src="{{ asset('assets/brand/mascot/ladna-ai-chat-avatar.png') }}"
+                                        alt=""
+                                        class="h-14 w-14 shrink-0 rounded-xl border-2 border-white object-cover shadow-sm"
+                                        loading="lazy"
+                                    >
                                 @endif
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-start justify-between gap-2">
