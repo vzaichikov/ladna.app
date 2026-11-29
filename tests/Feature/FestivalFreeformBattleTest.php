@@ -89,7 +89,7 @@ class FestivalFreeformBattleTest extends TestCase
         $this->assertSame(1, $second->votes()->count());
     }
 
-    public function test_only_completed_matches_are_immutable(): void
+    public function test_completed_matches_cannot_be_reassigned(): void
     {
         [$edition, $category, $owner] = $this->festival();
         $entries = $this->entries($category, 3);
@@ -98,18 +98,56 @@ class FestivalFreeformBattleTest extends TestCase
         $match = $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[1]->id);
         $this->complete($match, $owner);
         $before = $match->refresh()->getAttributes();
-        foreach ([
-            fn () => $flow->removeMatch($edition, $match, $owner),
-            fn () => $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[2]->id, $match),
-        ] as $attempt) {
-            try {
-                $attempt();
-                $this->fail('Completed match was changed.');
-            } catch (ValidationException $exception) {
-                $this->assertArrayHasKey('match', $exception->errors());
-            }
+        try {
+            $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[2]->id, $match);
+            $this->fail('Completed match was changed.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('match', $exception->errors());
         }
         $this->assertSame($before, $match->refresh()->getAttributes());
+    }
+
+    public function test_deleting_completed_pair_removes_its_votes_result_and_history_even_in_closed_round(): void
+    {
+        [$edition, $category, $owner] = $this->festival();
+        $entries = $this->entries($category, 3);
+        $flow = app(ManageManualFestivalBattles::class);
+        $round = $flow->startRound($edition, $category, $owner);
+        $match = $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[1]->id);
+        $this->complete($match, $owner);
+        $flow->closeRound($edition, $round, $owner);
+        $nextRound = $flow->startRound($edition, $category, $owner);
+        $other = $flow->saveMatch($edition, $nextRound, $owner, $entries[1]->id, $entries[2]->id);
+        $this->assertGreaterThan(0, $match->votes()->count());
+        $this->assertGreaterThan(0, FestivalActivityLog::where('subject_type', $match->getMorphClass())->where('subject_id', $match->id)->count());
+
+        $flow->removeMatch($edition, $match, $owner);
+
+        $this->assertModelMissing($match);
+        $this->assertSame(0, FestivalBattleJudgeVote::where('festival_battle_match_id', $match->id)->count());
+        $this->assertSame(0, FestivalActivityLog::where('subject_type', $match->getMorphClass())->where('subject_id', $match->id)->count());
+        $this->assertSame($other->id, $edition->refresh()->active_battle_match_id);
+        $this->assertModelExists($other);
+        $this->assertModelExists($round);
+        foreach ($entries as $entry) {
+            $this->assertModelExists($entry);
+        }
+        $this->assertTrue(FestivalActivityLog::where('subject_type', $other->getMorphClass())->where('subject_id', $other->id)->exists());
+    }
+
+    public function test_deleting_active_pair_clears_active_pointer_and_does_not_write_deletion_history(): void
+    {
+        [$edition, $category, $owner] = $this->festival();
+        $entries = $this->entries($category, 2);
+        $flow = app(ManageManualFestivalBattles::class);
+        $round = $flow->startRound($edition, $category, $owner);
+        $match = $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[1]->id);
+        $this->vote($match);
+        $flow->removeMatch($edition, $match, $owner);
+        $this->assertModelMissing($match);
+        $this->assertNull($edition->refresh()->active_battle_match_id);
+        $this->assertSame(0, FestivalBattleJudgeVote::where('festival_battle_match_id', $match->id)->count());
+        $this->assertFalse(FestivalActivityLog::where('subject_type', $match->getMorphClass())->where('subject_id', $match->id)->exists());
     }
 
     public function test_closing_and_reopening_a_round_preserves_unfinished_votes_and_completed_history(): void

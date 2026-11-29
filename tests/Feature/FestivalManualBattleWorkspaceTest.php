@@ -20,7 +20,7 @@ class FestivalManualBattleWorkspaceTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_manager_starts_final_round_calls_edits_and_cancels_pair_through_workspace(): void
+    public function test_manager_starts_final_round_calls_edits_and_deletes_pair_through_workspace(): void
     {
         [$account, $edition, $category, $owner] = $this->festival();
         $a = $this->entry($category, 'Alpha');
@@ -34,7 +34,8 @@ class FestivalManualBattleWorkspaceTest extends TestCase
         $round = FestivalBattleRound::where('festival_category_id', $category->id)->sole();
         $this->assertTrue($round->is_final);
         $this->get($this->url('matches.create', [$account, $edition, $round]))->assertOk()
-            ->assertSee('Alpha')->assertSee('Beta')->assertSee('Gamma')->assertSee(__('app.festival_battle_quick_add'));
+            ->assertSee('Alpha')->assertSee('Beta')->assertSee('Gamma')
+            ->assertDontSee(__('app.festival_battle_quick_add'))->assertDontSee('id="battle-participant-name"', false);
         $this->post($this->url('matches.store', [$account, $edition, $round]), ['entry_a_id' => $a->id, 'entry_b_id' => $b->id])
             ->assertRedirect($this->index($account, $edition))->assertSessionHasNoErrors();
         $match = FestivalBattleMatch::findOrFail($edition->refresh()->active_battle_match_id);
@@ -66,7 +67,6 @@ class FestivalManualBattleWorkspaceTest extends TestCase
             ->assertDontSee($this->url('matches.edit', [$account, $edition, $match]), false);
         $this->get($this->url('matches.edit', [$account, $edition, $match]))->assertStatus(409);
         $this->putJson($this->url('matches.update', [$account, $edition, $match]), ['entry_a_id' => $b->id, 'entry_b_id' => $a->id])->assertUnprocessable();
-        $this->deleteJson($this->url('matches.destroy', [$account, $edition, $match]))->assertUnprocessable();
         $this->post($this->url('rounds.close', [$account, $edition, $round]))->assertSessionHasNoErrors();
         $this->assertNotNull($round->refresh()->closed_at);
         $this->get($this->url('matches.create', [$account, $edition, $round]))->assertStatus(409);
@@ -80,6 +80,88 @@ class FestivalManualBattleWorkspaceTest extends TestCase
             ->assertSee('data-battle-winner="'.$a->id.'"', false)
             ->assertSee(__('app.festival_battle_final'))
             ->assertSee(__('app.festival_battle_manual_history_round', ['round' => $round->number]));
+    }
+
+    public function test_manual_pair_deletion_is_confirmed_for_active_completed_and_closed_round_pairs(): void
+    {
+        [$account, $edition, $category, $owner] = $this->festival();
+        $a = $this->entry($category, 'Delete Alpha');
+        $b = $this->entry($category, 'Delete Beta');
+        $manual = app(ManageManualFestivalBattles::class);
+        $round = $manual->startRound($edition, $category, $owner);
+        $completed = $manual->saveMatch($edition, $round, $owner, $a->id, $b->id);
+        $completed->update(['status' => 'completed', 'winner_entry_id' => $a->id]);
+        $edition->update(['active_battle_match_id' => null]);
+        $active = $manual->saveMatch($edition, $round, $owner, $a->id, $b->id);
+        $automatic = FestivalBattleMatch::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id,
+            'festival_category_id' => $category->id, 'entry_a_id' => $a->id,
+            'entry_b_id' => $b->id, 'winner_entry_id' => $a->id, 'status' => 'completed',
+        ]);
+        $this->actingAs($owner);
+        foreach ([false, true] as $closed) {
+            if ($closed) {
+                $manual->closeRound($edition, $round, $owner);
+            }
+            $response = $this->get($this->index($account, $edition))->assertOk();
+            $document = new \DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new \DOMXPath($document);
+            foreach ([$completed, $active] as $match) {
+                $deleteUrl = $this->url('matches.destroy', [$account, $edition, $match]);
+                $forms = $xpath->query('//form[@action="'.$deleteUrl.'" and @data-confirm-action and @data-confirm-variant="danger"]');
+                $this->assertSame(1, $forms->length);
+                $this->assertStringContainsString('Delete Alpha', $forms->item(0)->getAttribute('data-confirm-body'));
+                $this->assertStringContainsString('Delete Beta', $forms->item(0)->getAttribute('data-confirm-body'));
+                $this->assertSame(1, $xpath->query('//form[@action="'.$deleteUrl.'"]/input[@name="_method" and @value="DELETE"]')->length);
+            }
+            $response->assertDontSee('action="'.$this->url('matches.destroy', [$account, $edition, $automatic]).'"', false);
+        }
+        $edition->update(['manual_battle_control' => false]);
+        $this->get($this->index($account, $edition))->assertOk()
+            ->assertDontSee('action="'.$this->url('matches.destroy', [$account, $edition, $completed]).'"', false);
+        $edition->update(['manual_battle_control' => true]);
+        foreach ([$completed, $active] as $match) {
+            $this->delete($this->url('matches.destroy', [$account, $edition, $match]))
+                ->assertRedirect($this->index($account, $edition))->assertSessionHasNoErrors()
+                ->assertSessionHas('status', __('app.festival_battle_pair_deleted'));
+            $this->assertModelMissing($match);
+        }
+        $this->assertModelExists($automatic);
+        $this->assertNotNull($round->refresh()->closed_at);
+    }
+
+    public function test_pair_deletion_rejects_unauthorized_foreign_and_automatic_matches(): void
+    {
+        [$account, $edition, $category, $owner] = $this->festival();
+        [$foreignAccount, $foreignEdition, $foreignCategory, $foreignOwner] = $this->festival();
+        $manual = app(ManageManualFestivalBattles::class);
+        $round = $manual->startRound($edition, $category, $owner);
+        $a = $this->entry($category, 'Alpha');
+        $b = $this->entry($category, 'Beta');
+        $match = $manual->saveMatch($edition, $round, $owner, $a->id, $b->id);
+        $automatic = FestivalBattleMatch::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id,
+            'festival_category_id' => $category->id, 'entry_a_id' => $a->id, 'entry_b_id' => $b->id,
+        ]);
+        $foreignMatch = FestivalBattleMatch::factory()->create([
+            'account_id' => $foreignAccount->id, 'festival_edition_id' => $foreignEdition->id,
+            'festival_category_id' => $foreignCategory->id,
+            'entry_a_id' => $this->entry($foreignCategory, 'Foreign Alpha')->id,
+            'entry_b_id' => $this->entry($foreignCategory, 'Foreign Beta')->id,
+        ]);
+        $deleteUrl = $this->url('matches.destroy', [$account, $edition, $match]);
+        $this->actingAs($foreignOwner)->delete($deleteUrl)->assertForbidden();
+        $this->actingAs($owner)->delete($this->url('matches.destroy', [$account, $edition, $foreignMatch]))->assertNotFound();
+        $this->delete($this->url('matches.destroy', [$account, $edition, $automatic]))->assertNotFound();
+        $edition->update(['manual_battle_control' => false]);
+        $this->deleteJson($deleteUrl)->assertUnprocessable();
+        $this->assertModelExists($match);
+        $edition->update(['manual_battle_control' => true]);
+        $this->delete($deleteUrl)->assertSessionHasNoErrors();
+        $this->delete($deleteUrl)->assertNotFound();
+        $this->assertModelExists($automatic);
+        $this->assertModelExists($foreignMatch);
     }
 
     public function test_pair_form_marks_only_completed_participation_in_its_current_manual_round(): void

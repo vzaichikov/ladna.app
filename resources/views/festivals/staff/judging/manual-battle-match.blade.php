@@ -48,20 +48,6 @@
                 </div>
             </form>
         </x-ui.panel>
-        <x-ui.panel>
-            <h2 class="font-semibold text-slate-950">{{ __('app.festival_battle_quick_add') }}</h2>
-            <p class="mt-1 text-sm text-slate-600">{{ __('app.festival_battle_quick_add_copy') }}</p>
-            <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.entries.store', [$account, $edition, $category]) }}" class="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-end">
-                @csrf
-                <input type="hidden" name="round_id" value="{{ $battleRound->id }}">
-                <div class="w-full min-w-0 sm:max-w-md">
-                    <label for="battle-participant-name" class="crm-label">{{ __('app.festival_battle_participant_name') }}</label>
-                    <input id="battle-participant-name" name="name" value="{{ old('name') }}" required maxlength="255" class="crm-field" autocomplete="off">
-                    @error('name')<p role="alert" class="mt-1 text-sm text-rose-700">{{ $message }}</p>@enderror
-                </div>
-                <x-ui.button type="submit" variant="secondary">{{ __('app.festival_battle_quick_add') }}</x-ui.button>
-            </form>
-        </x-ui.panel>
     </div>
 </x-festivals.staff.workspace>
 @endsection

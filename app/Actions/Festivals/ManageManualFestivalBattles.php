@@ -5,6 +5,7 @@ namespace App\Actions\Festivals;
 use App\Enums\FestivalBattleMatchStatus;
 use App\Enums\FestivalCompetitionFormat;
 use App\Enums\FestivalEntryStatus;
+use App\Models\FestivalActivityLog;
 use App\Models\FestivalBattleMatch;
 use App\Models\FestivalBattleRound;
 use App\Models\FestivalCategory;
@@ -171,15 +172,20 @@ class ManageManualFestivalBattles
 
     public function removeMatch(FestivalEdition $edition, FestivalBattleMatch $match, User $actor): void
     {
-        DB::transaction(function () use ($edition, $match, $actor): void {
+        DB::transaction(function () use ($edition, $match): void {
             $edition = $this->lockEdition($edition);
             $match = $this->lockMatch($edition, $match);
             abort_unless($match->festival_battle_round_id !== null, 404);
-            $this->assertUnfinished($match);
             if ($edition->active_battle_match_id === $match->id) {
                 $edition->update(['active_battle_match_id' => null]);
             }
-            $this->discardMatch($match, $edition, $actor);
+            FestivalActivityLog::query()
+                ->where('account_id', $edition->account_id)
+                ->where('festival_edition_id', $edition->id)
+                ->where('subject_type', $match->getMorphClass())
+                ->where('subject_id', $match->id)
+                ->delete();
+            $match->delete();
         }, 3);
     }
 

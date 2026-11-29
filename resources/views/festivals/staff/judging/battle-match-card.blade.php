@@ -43,11 +43,6 @@
         @if ($manualMatch)
             <div class="mt-4 flex flex-wrap gap-2">
                 <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.manual.matches.edit', [$account, $edition, $match])" variant="secondary" size="sm">{{ __('app.festival_battle_edit_pair') }}</x-ui.button>
-                <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.matches.destroy', [$account, $edition, $match]) }}">
-                    @csrf
-                    @method('DELETE')
-                    <x-ui.button type="submit" variant="danger" size="sm">{{ __('app.festival_battle_cancel_pair') }}</x-ui.button>
-                </form>
             </div>
         @endif
         <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.finalize', [$account, $edition, $match]) }}" class="mt-4 space-y-3">
@@ -75,6 +70,16 @@
                 <textarea name="tie_break_reason" rows="2" class="crm-field">{{ old('tie_break_reason') }}</textarea>
             </label>
             <x-ui.button type="submit" class="w-full">{{ __('app.festival_battle_finalize') }}</x-ui.button>
+        </form>
+    @endif
+    @if ($edition->manual_battle_control && $match->festival_battle_round_id !== null)
+        <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.matches.destroy', [$account, $edition, $match]) }}"
+            class="mt-4" data-confirm-action data-confirm-title="{{ __('app.festival_battle_delete_pair') }}"
+            data-confirm-body="{{ __('app.festival_battle_delete_pair_confirm', ['a' => $match->entryA?->entry_name ?? __('app.festival_battle_waiting'), 'b' => $match->entryB?->entry_name ?? __('app.festival_battle_waiting')]) }}"
+            data-confirm-accept="{{ __('app.festival_battle_delete_pair') }}" data-confirm-variant="danger" data-confirm-icon="trash-2">
+            @csrf
+            @method('DELETE')
+            <x-ui.button type="submit" variant="danger" size="sm">{{ __('app.festival_battle_delete_pair') }}</x-ui.button>
         </form>
     @endif
 </article>

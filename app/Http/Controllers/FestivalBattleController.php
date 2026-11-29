@@ -246,7 +246,7 @@ class FestivalBattleController extends Controller
         $this->assertMatch($account, $festivalEdition, $festivalBattleMatch);
         $manual->removeMatch($festivalEdition, $festivalBattleMatch, $request->user());
 
-        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_cancelled'));
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_deleted'));
     }
 
     public function createParticipant(Request $request, Account $account, FestivalEdition $festivalEdition): View

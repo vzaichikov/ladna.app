@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.193.0',
+                'date' => '2026-11-29',
+                'title' => 'Delete mistaken or test Festival battle pairs',
+                'items' => ['Organizers can permanently delete any pair in manual mode, including completed battles and pairs in closed rounds. A confirmation shows the participant names. The pair, votes, result and history are deleted; participant applications remain.', 'Quick participant registration is available from the main Battles page; pair selection now focuses on choosing participants.'],
+                'meta' => 'Permanent deletion of manual Festival battle pairs.',
+            ],
+            [
                 'version' => '0.192.0',
                 'date' => '2026-11-29',
                 'title' => 'Easier Festival battle pairing and round recovery',
@@ -1908,6 +1915,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.193.0',
+                'date' => '2026-11-29',
+                'title' => 'Видалення помилкових і тестових пар фестивалю',
+                'items' => ['Організатори можуть остаточно видалити будь-яку пару в ручному режимі, зокрема завершений батл або пару в закритому раунді. Підтвердження показує імена учасниць. Пара, голоси, результат та історія видаляються, а заявки учасниць залишаються.', 'Швидке додавання учасниці залишається на основній сторінці Батли. На сторінці створення пари — лише вибір учасниць.'],
+                'meta' => 'Остаточне видалення ручних пар фестивалю.',
+            ],
             [
                 'version' => '0.192.0',
                 'date' => '2026-11-29',
