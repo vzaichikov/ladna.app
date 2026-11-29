@@ -7,6 +7,7 @@ use App\Enums\FestivalCompetitionFormat;
 use App\Models\AccountApiToken;
 use App\Models\FestivalBattleJudgeVote;
 use App\Models\FestivalBattleMatch;
+use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
 use App\Models\FestivalJudgeAssignment;
 use Illuminate\Support\Arr;
@@ -32,11 +33,16 @@ class SubmitFestivalBattleAudienceScore
         array $measurement = [],
     ): array {
         $outcome = DB::transaction(function () use ($match, $audienceScoreA, $audienceScoreB, $actor, $measurement): array {
+            $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
             $lockedMatch = FestivalBattleMatch::query()
                 ->with(['category', 'edition'])
                 ->whereKey($match->id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $lockedMatch->id
+                && $lockedMatch->status !== FestivalBattleMatchStatus::Completed) {
+                throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
+            }
             $this->assertMatch($lockedMatch, $actor);
 
             if ($lockedMatch->status === FestivalBattleMatchStatus::Completed) {

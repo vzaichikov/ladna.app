@@ -30,7 +30,8 @@ class FestivalBattleMatchController extends Controller
             ->whereHas('edition', fn ($query) => $query->whereIn('status', [
                 FestivalEditionStatus::Published->value,
                 FestivalEditionStatus::InProgress->value,
-            ]))
+            ])->where(fn ($control) => $control->where('manual_battle_control', false)
+                ->orWhereColumn('active_battle_match_id', 'festival_battle_matches.id')))
             ->with($this->relations())
             ->join('festival_editions', 'festival_editions.id', '=', 'festival_battle_matches.festival_edition_id')
             ->orderByDesc('festival_editions.starts_at')
@@ -109,6 +110,9 @@ class FestivalBattleMatchController extends Controller
         return FestivalBattleMatch::query()
             ->where('account_id', $account->id)
             ->whereIn('status', [FestivalBattleMatchStatus::Ready->value, FestivalBattleMatchStatus::Completed->value])
+            ->where(fn ($query) => $query->where('status', FestivalBattleMatchStatus::Completed->value)
+                ->orWhereHas('edition', fn ($edition) => $edition->where('manual_battle_control', false)
+                    ->orWhereColumn('active_battle_match_id', 'festival_battle_matches.id')))
             ->with($this->relations())
             ->findOrFail($matchId);
     }

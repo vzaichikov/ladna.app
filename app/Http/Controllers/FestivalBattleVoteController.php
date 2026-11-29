@@ -26,7 +26,7 @@ class FestivalBattleVoteController extends Controller
         $assignment = $this->staffAssignment($request, $account, $festivalEdition);
         $permissions = $this->workspaceAccess->permissions($request->user(), $account, $festivalEdition);
 
-        return $this->votingView($account, $festivalEdition, $assignment, false, $permissions);
+        return $this->votingView($request, $account, $festivalEdition, $assignment, false, $permissions);
     }
 
     public function storeStaff(
@@ -47,7 +47,7 @@ class FestivalBattleVoteController extends Controller
     {
         [$account, $edition, $assignment] = $this->guestAssignment($request, $accountSlug, $editionSlug);
 
-        return $this->votingView($account, $edition, $assignment, true);
+        return $this->votingView($request, $account, $edition, $assignment, true);
     }
 
     public function storeGuest(
@@ -68,6 +68,7 @@ class FestivalBattleVoteController extends Controller
      * @param  array{manage: bool, registrations: bool, schedule: bool, finance: bool, judging: bool, ticket_check_in: bool}|null  $permissions
      */
     private function votingView(
+        Request $request,
         Account $account,
         FestivalEdition $edition,
         FestivalJudgeAssignment $assignment,
@@ -80,6 +81,7 @@ class FestivalBattleVoteController extends Controller
             ->where('festival_edition_id', $edition->id)
             ->whereIn('festival_category_id', $categoryIds)
             ->where('status', FestivalBattleMatchStatus::Ready->value)
+            ->when($edition->manual_battle_control, fn ($query) => $query->whereKey($edition->active_battle_match_id ?? 0))
             ->with(['category', 'entryA', 'entryB'])
             ->orderBy('round')
             ->orderBy('position')
@@ -89,7 +91,7 @@ class FestivalBattleVoteController extends Controller
             ->whereIn('festival_battle_match_id', $matches->modelKeys())
             ->pluck('selected_entry_id', 'festival_battle_match_id');
 
-        return view('festivals.shared.battle-voting', [
+        return view($request->boolean('fragment') ? 'components.festivals.battle-vote-list' : 'festivals.shared.battle-voting', [
             'account' => $account,
             'edition' => $edition,
             'assignment' => $assignment,
@@ -97,6 +99,9 @@ class FestivalBattleVoteController extends Controller
             'votes' => $votes,
             'guest' => $guest,
             'workspacePermissions' => $permissions,
+            'refreshUrl' => $guest
+                ? route('festival.portal.battle-votes.index', [$account->slug, $edition->slug, 'fragment' => 1])
+                : route('dashboard.accounts.festivals.judging.battle-votes.index', [$account, $edition, 'fragment' => 1]),
         ]);
     }
 

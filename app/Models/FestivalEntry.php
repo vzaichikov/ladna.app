@@ -9,6 +9,7 @@ use App\Enums\FestivalRequirementInputType;
 use App\Enums\FestivalRequirementStatus;
 use Database\Factories\FestivalEntryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -37,6 +38,16 @@ class FestivalEntry extends Model
             'rejected_at' => 'datetime',
             'withdrawn_at' => 'datetime',
         ];
+    }
+
+    public function scopeEligibleForBattle(Builder $query): Builder
+    {
+        return $query->where('status', FestivalEntryStatus::Accepted->value)
+            ->whereHas('charges', fn (Builder $charges) => $charges
+                ->where('kind', 'participation')
+                ->where('status', FestivalChargeStatus::Paid->value))
+            ->whereDoesntHave('charges', fn (Builder $charges) => $charges
+                ->whereNotIn('status', [FestivalChargeStatus::Paid->value, FestivalChargeStatus::Cancelled->value]));
     }
 
     public function isReady(): bool

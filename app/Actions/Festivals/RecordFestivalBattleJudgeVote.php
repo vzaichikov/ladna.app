@@ -6,6 +6,7 @@ use App\Enums\FestivalBattleMatchStatus;
 use App\Enums\FestivalCompetitionFormat;
 use App\Models\FestivalBattleJudgeVote;
 use App\Models\FestivalBattleMatch;
+use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
 use App\Models\FestivalJudgeAssignment;
 use App\Models\FestivalPortalUser;
@@ -24,7 +25,12 @@ class RecordFestivalBattleJudgeVote
         User|FestivalPortalUser $actor,
     ): FestivalBattleJudgeVote {
         return DB::transaction(function () use ($match, $assignment, $selectedEntryId, $actor): FestivalBattleJudgeVote {
+            $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
             $match = FestivalBattleMatch::query()->with(['category', 'edition'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
+            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $match->id
+                && $match->status !== FestivalBattleMatchStatus::Completed) {
+                throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
+            }
             $assignment = FestivalJudgeAssignment::query()->whereKey($assignment->id)->lockForUpdate()->firstOrFail();
 
             abort_unless(

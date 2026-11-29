@@ -1,3 +1,4 @@
+import { initFestivalBattleVoting } from './festival-battle-voting';
 import { initFestivalSeatMaps } from './festival-seat-map';
 import { createIcons, icons } from 'lucide';
 import { initFestivalAssignedAdmissionType, initFestivalHallLayout } from './festival-hall-layout';
@@ -10943,6 +10944,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initFestivalProgram();
     initFestivalTimeline();
     initFestivalJudgeList();
+    initFestivalBattleVoting();
     initFestivalScoreSheets();
     initFestivalRealtimeResults();
     initFestivalResultTable();

@@ -6,6 +6,23 @@
 <x-festivals.staff.workspace :$account :$edition :permissions="$workspacePermissions">
     <x-ui.page-header :title="__('app.festival_battles')" :copy="__('app.festival_battles_page_copy')" />
 
+    <x-ui.panel class="mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h2 class="font-semibold text-slate-950">{{ __('app.festival_battle_control') }}</h2>
+                <p class="mt-1 text-sm text-slate-600">{{ $edition->manual_battle_control ? __('app.festival_battle_control_manual_copy') : __('app.festival_battle_control_auto_copy') }}</p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.index', [$account, $edition])" variant="secondary">{{ __('app.festival_battle_refresh') }}</x-ui.button>
+                <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.control', [$account, $edition]) }}">
+                    @csrf
+                    @method('PUT')
+                    <input type="hidden" name="manual" value="{{ $edition->manual_battle_control ? '0' : '1' }}">
+                    <x-ui.button type="submit" variant="secondary">{{ $edition->manual_battle_control ? __('app.festival_battle_control_disable') : __('app.festival_battle_control_enable') }}</x-ui.button>
+                </form>
+            </div>
+        </div>
+    </x-ui.panel>
     <div class="space-y-6">
         @forelse ($categories as $category)
             @php
@@ -22,18 +39,32 @@
                         </p>
                     </div>
 
-                    <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.generate', [$account, $edition, $category]) }}">
-                        @csrf
-                        @if ($categoryMatches->isNotEmpty())
-                            <input type="hidden" name="regenerate" value="1">
-                        @endif
-                        <x-ui.button type="submit" variant="secondary">
-                            <x-ui.icon name="shuffle" class="h-4 w-4" />
-                            {{ $categoryMatches->isEmpty() ? __('app.festival_battle_generate') : __('app.festival_battle_regenerate') }}
-                        </x-ui.button>
-                    </form>
+                    @if (! $lockedCategories->get($category->id, false))
+                        <div class="flex flex-wrap gap-3">
+                            <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.edit', [$account, $edition, $category])" variant="secondary">
+                                {{ __('app.festival_battle_manual') }}
+                            </x-ui.button>
+                            <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.generate', [$account, $edition, $category]) }}">
+                                @csrf
+                                @if ($categoryMatches->isNotEmpty())
+                                    <input type="hidden" name="regenerate" value="1">
+                                @endif
+                                <x-ui.button type="submit" variant="secondary">
+                                    <x-ui.icon name="shuffle" class="h-4 w-4" />
+                                    {{ $categoryMatches->isEmpty() ? __('app.festival_battle_generate') : __('app.festival_battle_regenerate') }}
+                                </x-ui.button>
+                            </form>
+                        </div>
+                    @else
+                        <p class="max-w-sm text-sm text-amber-800">{{ __('app.festival_battle_regeneration_locked') }}</p>
+                    @endif
                 </div>
 
+                @if ($edition->manual_battle_control && $currentRounds->get($category->id))
+                    <div class="mt-4">
+                        <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.rounds.edit', [$account, $edition, $category, $currentRounds->get($category->id)])" variant="secondary">{{ __('app.festival_battle_edit_remaining', ['round' => $currentRounds->get($category->id)]) }}</x-ui.button>
+                    </div>
+                @endif
                 @if ($categoryMatches->isEmpty())
                     <x-ui.empty-state :title="__('app.festival_battle_bracket_empty')" icon="git-branch" class="mt-5">
                         {{ __('app.festival_battle_bracket_empty_copy') }}
@@ -49,6 +80,17 @@
 
                                     @foreach ($roundMatches as $match)
                                         <article class="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
+                                            @if ($edition->manual_battle_control && $edition->active_battle_match_id === $match->id)
+                                                <p class="mb-3 font-semibold text-brand-700">{{ __('app.festival_battle_current') }}</p>
+                                            @elseif ($edition->manual_battle_control && $match->status->value === 'ready' && $match->round === $currentRounds->get($category->id))
+                                                <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.control', [$account, $edition]) }}" class="mb-3">
+                                                    @csrf
+                                                    @method('PUT')
+                                                    <input type="hidden" name="manual" value="1">
+                                                    <input type="hidden" name="match_id" value="{{ $match->id }}">
+                                                    <x-ui.button type="submit" class="w-full">{{ __('app.festival_battle_call_pair') }}</x-ui.button>
+                                                </form>
+                                            @endif
                                             <div class="grid gap-2 text-sm">
                                                 <div class="rounded-xl px-3 py-2 {{ $match->winner_entry_id === $match->entry_a_id ? 'bg-emerald-50 text-emerald-900' : 'bg-stone-50 text-slate-800' }}">
                                                     {{ $match->entryA?->entry_name ?? __('app.festival_battle_waiting') }}
@@ -69,7 +111,7 @@
                                                 @if ($match->combined_percentage_a !== null)
                                                     <p class="mt-1 text-xs text-slate-500">{{ $match->combined_percentage_a }}% · {{ $match->combined_percentage_b }}%</p>
                                                 @endif
-                                            @elseif ($match->status->value === 'ready')
+                                            @elseif ($match->status->value === 'ready' && (! $edition->manual_battle_control || $edition->active_battle_match_id === $match->id))
                                                 <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.finalize', [$account, $edition, $match]) }}" class="mt-4 space-y-3">
                                                     @csrf
                                                     <div class="grid grid-cols-2 gap-3">

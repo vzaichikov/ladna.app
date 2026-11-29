@@ -20,6 +20,17 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.187.0',
+                'date' => '2026-11-29',
+                'title' => 'Manual control of festival battles',
+                'items' => [
+                    'Build first-round pairs manually and include accepted, paid entries after registration closes.',
+                    'Call the next pair during the competition and rearrange unstarted pairs while preserving votes and completed results.',
+                    'Judges see the called pair automatically; Battle Meter follows the same selection.',
+                ],
+                'meta' => 'Manual festival battle control.',
+            ],
+            [
                 'version' => '0.186.2',
                 'date' => '2026-11-27',
                 'title' => 'Battle Meter rehearsals in private festivals',
@@ -1810,6 +1821,17 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.187.0',
+                'date' => '2026-11-29',
+                'title' => 'Ручне керування батлами фестивалю',
+                'items' => [
+                    'Складайте пари першого раунду вручну та додавайте прийняті й оплачені заявки після завершення реєстрації.',
+                    'Викликайте наступну пару під час змагання та змінюйте нерозпочаті пари зі збереженням голосів і завершених результатів.',
+                    'Судді автоматично бачать викликану пару; Battle Meter працює з тим самим вибором.',
+                ],
+                'meta' => 'Manual festival battle control.',
+            ],
             [
                 'version' => '0.186.2',
                 'date' => '2026-11-27',

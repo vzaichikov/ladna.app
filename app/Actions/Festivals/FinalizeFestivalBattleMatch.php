@@ -7,6 +7,7 @@ use App\Enums\FestivalCompetitionFormat;
 use App\Models\AccountApiToken;
 use App\Models\FestivalBattleJudgeVote;
 use App\Models\FestivalBattleMatch;
+use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
 use App\Models\FestivalJudgeAssignment;
 use App\Models\User;
@@ -26,7 +27,12 @@ class FinalizeFestivalBattleMatch
         ?string $tieBreakReason = null,
     ): FestivalBattleMatch {
         return DB::transaction(function () use ($match, $audienceVotesA, $audienceVotesB, $actor, $tieWinnerEntryId, $tieBreakReason): FestivalBattleMatch {
+            $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
             $match = FestivalBattleMatch::query()->with(['category', 'edition'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
+            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $match->id
+                && $match->status !== FestivalBattleMatchStatus::Completed) {
+                throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
+            }
             abort_unless(
                 $match->category->account_id === $match->account_id
                 && $match->category->festival_edition_id === $match->festival_edition_id
@@ -120,6 +126,9 @@ class FinalizeFestivalBattleMatch
                 'finalized_at' => now(),
             ]);
             $this->advanceWinner($match, (int) $winnerEntryId);
+            if ($edition->active_battle_match_id === $match->id) {
+                $edition->forceFill(['active_battle_match_id' => null])->save();
+            }
             $this->activity->record($match, 'battle.match_finalized', $match->edition, $actor, [
                 'winner_entry_id' => $winnerEntryId,
                 'combined_percentage_a' => $match->combined_percentage_a,

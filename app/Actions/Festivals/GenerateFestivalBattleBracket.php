@@ -3,9 +3,7 @@
 namespace App\Actions\Festivals;
 
 use App\Enums\FestivalBattleMatchStatus;
-use App\Enums\FestivalChargeStatus;
 use App\Enums\FestivalCompetitionFormat;
-use App\Enums\FestivalEntryStatus;
 use App\Models\FestivalBattleJudgeVote;
 use App\Models\FestivalBattleMatch;
 use App\Models\FestivalCategory;
@@ -20,11 +18,14 @@ class GenerateFestivalBattleBracket
 {
     public function __construct(private readonly FestivalActivityRecorder $activity) {}
 
-    /** @return Collection<int, FestivalBattleMatch> */
-    public function execute(FestivalEdition $edition, FestivalCategory $category, User $actor, bool $regenerate = false): Collection
+    /**
+     * @param  list<array{entry_a_id: int, entry_b_id: int|null}>|null  $pairs
+     * @return Collection<int, FestivalBattleMatch>
+     */
+    public function execute(FestivalEdition $edition, FestivalCategory $category, User $actor, bool $regenerate = false, ?array $pairs = null): Collection
     {
-        return DB::transaction(function () use ($edition, $category, $actor, $regenerate): Collection {
-            FestivalEdition::query()
+        return DB::transaction(function () use ($edition, $category, $actor, $regenerate, $pairs): Collection {
+            $edition = FestivalEdition::query()
                 ->whereKey($edition->id)
                 ->where('account_id', $edition->account_id)
                 ->lockForUpdate()
@@ -60,7 +61,11 @@ class GenerateFestivalBattleBracket
                         && $match->entry_b_id !== null,
                 );
 
-                if ($hasVotes || $hasCompletedContest) {
+                $hasAudienceScores = $existingMatches->contains(
+                    fn (FestivalBattleMatch $match): bool => $match->audience_votes_a !== null || $match->audience_votes_b !== null,
+                );
+
+                if ($hasVotes || $hasCompletedContest || $hasAudienceScores || $existingMatches->contains('id', $edition->active_battle_match_id)) {
                     throw ValidationException::withMessages(['category' => __('app.festival_battle_regeneration_locked')]);
                 }
 
@@ -72,13 +77,10 @@ class GenerateFestivalBattleBracket
             }
 
             $entryIds = FestivalEntry::query()
+                ->where('account_id', $edition->account_id)
                 ->where('festival_edition_id', $edition->id)
                 ->where('festival_category_id', $category->id)
-                ->where('status', FestivalEntryStatus::Accepted->value)
-                ->whereHas('charges', fn ($query) => $query
-                    ->where('kind', 'participation')
-                    ->where('status', FestivalChargeStatus::Paid->value))
-                ->whereDoesntHave('charges', fn ($query) => $query->whereNotIn('status', [FestivalChargeStatus::Paid->value, FestivalChargeStatus::Cancelled->value]))
+                ->eligibleForBattle()
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->pluck('id')
@@ -93,6 +95,20 @@ class GenerateFestivalBattleBracket
             }
 
             $bracketSize = $this->nextPowerOfTwo($entryIds->count());
+            if ($pairs !== null) {
+                $selectedIds = collect($pairs)->flatMap(fn (array $pair): array => [
+                    (int) ($pair['entry_a_id'] ?? 0),
+                    isset($pair['entry_b_id']) ? (int) $pair['entry_b_id'] : null,
+                ])->filter(fn (?int $id): bool => $id !== null);
+
+                if (count($pairs) !== intdiv($bracketSize, 2)
+                    || $selectedIds->sort()->values()->all() !== $entryIds->sort()->values()->all()) {
+                    throw ValidationException::withMessages(['pairs' => __('app.festival_battle_manual_invalid')]);
+                }
+
+                $entryIds = collect($pairs)->pluck('entry_a_id')->map(fn (mixed $id): int => (int) $id)
+                    ->concat(collect($pairs)->pluck('entry_b_id')->map(fn (mixed $id): ?int => $id === null ? null : (int) $id));
+            }
             $matchesByRound = $this->createMatches($category, $bracketSize);
             $this->linkMatches($matchesByRound);
             $this->seedFirstRound($matchesByRound->firstOrFail(), $entryIds);
@@ -102,7 +118,7 @@ class GenerateFestivalBattleBracket
                 $existingMatches->isEmpty() ? 'battle.bracket_generated' : 'battle.bracket_regenerated',
                 $edition,
                 $actor,
-                ['entry_ids' => $entryIds->all(), 'bracket_size' => $bracketSize],
+                ['entry_ids' => $entryIds->filter()->values()->all(), 'bracket_size' => $bracketSize, 'draw_method' => $pairs === null ? 'random' : 'manual'],
             );
 
             return FestivalBattleMatch::query()
@@ -175,7 +191,7 @@ class GenerateFestivalBattleBracket
 
     /**
      * @param  Collection<int, FestivalBattleMatch>  $matches
-     * @param  Collection<int, int>  $entryIds
+     * @param  Collection<int, int|null>  $entryIds
      */
     private function seedFirstRound(Collection $matches, Collection $entryIds): void
     {

@@ -169,7 +169,7 @@ class ApiDocumentationTest extends TestCase
             ->assertJsonPath('paths./api/v1/festival-payments/{provider}/callbacks.post.requestBody.content.application/json.schema.additionalProperties', true)
             ->assertJsonPath('paths./api/v1/festival-payments/{provider}/callbacks.post.responses.400.description', 'The callback signature, order identifier, amount, currency, or state is invalid.')
             ->assertJsonPath('paths./api/v1/festival-battles/matches.get.tags.0', 'Festival battles')
-            ->assertJsonPath('paths./api/v1/festival-battles/matches/{match}.get.description', 'An authorized account API token can access matches from its own private Festival editions. Public visibility is unchanged; matches belonging to another account return 404.')
+            ->assertJsonPath('paths./api/v1/festival-battles/matches/{match}.get.description', 'An authorized account API token can access matches from its own private Festival editions. Public visibility is unchanged; matches belonging to another account return 404. In manual control, only the active ready match is accessible; completed matches remain readable.')
             ->assertJsonPath('paths./api/v1/festival-battles/matches.get.security.0.AccountBearerToken', [])
             ->assertJsonPath('paths./api/v1/festival-battles/matches/{match}.get.responses.200.content.application/json.schema.properties.data.$ref', '#/components/schemas/FestivalBattleMatch')
             ->assertJsonPath('paths./api/v1/festival-battles/matches/{match}/audience-score.put.requestBody.content.application/json.schema.$ref', '#/components/schemas/FestivalBattleAudienceScoreRequest')

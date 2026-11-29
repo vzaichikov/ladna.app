@@ -738,6 +738,16 @@ final class AppBreadcrumbs
             return [...$base, $this->item(__('app.festival_battles'))];
         }
 
+        if (in_array($routeName, ['dashboard.accounts.festivals.judging.battles.edit', 'dashboard.accounts.festivals.judging.battles.rounds.edit'], true)) {
+            $category = $this->modelParameter($request, 'festivalCategory');
+
+            return [
+                ...$base,
+                $this->item(__('app.festival_battles'), route('dashboard.accounts.festivals.judging.battles.index', [$account, $edition])),
+                $this->item(__('app.festival_battle_manual').' — '.$this->modelLabel($category, __('app.festival_category'))),
+            ];
+        }
+
         if ($routeName === 'dashboard.accounts.festivals.judging.battle-votes.index') {
             return [...$base, $this->item(__('app.festival_battle_voting'))];
         }

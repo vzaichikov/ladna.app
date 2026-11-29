@@ -1,9 +1,14 @@
-@props(['account', 'edition', 'assignment', 'matches', 'votes', 'guest' => false])
+@props(['account', 'edition', 'assignment', 'matches', 'votes', 'refreshUrl', 'guest' => false])
 
-<div class="space-y-5">
+<div class="space-y-5" data-festival-battle-voting data-refresh-url="{{ $refreshUrl }}" data-manual-control="{{ $edition->manual_battle_control ? '1' : '0' }}">
+    <div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
+        <p>{{ $edition->manual_battle_control ? __('app.festival_battle_live_current') : __('app.festival_battle_voting_copy') }}</p>
+        <p>{{ __('app.festival_battle_live_refresh') }}</p>
+    </div>
+    <p data-battle-refresh-error hidden role="status" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ __('app.festival_battle_live_refresh_error') }}</p>
     @forelse ($matches as $match)
         @php($selectedEntryId = (int) $votes->get($match->id))
-        <form method="POST" action="{{ $guest ? route('festival.portal.battle-votes.update', [$account->slug, $edition->slug, $match]) : route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]) }}" class="rounded-2xl border border-stone-200 bg-white p-5 shadow-crm">
+        <form method="POST" action="{{ $guest ? route('festival.portal.battle-votes.update', [$account->slug, $edition->slug, $match]) : route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]) }}" class="rounded-2xl border border-stone-200 bg-white p-5 shadow-crm" data-battle-vote-form data-match-id="{{ $match->id }}" data-entry-a-id="{{ $match->entry_a_id }}" data-entry-b-id="{{ $match->entry_b_id }}" data-server-vote="{{ $selectedEntryId }}">
             @csrf
             @method('PUT')
 
@@ -29,8 +34,8 @@
             </div>
         </form>
     @empty
-        <x-ui.empty-state :title="__('app.festival_battle_votes_empty')" icon="check-circle">
-            {{ __('app.festival_battle_votes_empty_copy') }}
+        <x-ui.empty-state :title="$edition->manual_battle_control ? __('app.festival_battle_live_waiting') : __('app.festival_battle_votes_empty')" icon="check-circle">
+            {{ $edition->manual_battle_control ? __('app.festival_battle_live_waiting_copy') : __('app.festival_battle_votes_empty_copy') }}
         </x-ui.empty-state>
     @endforelse
 </div>
