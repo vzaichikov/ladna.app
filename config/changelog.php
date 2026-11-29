@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.5',
+                'date' => '2026-11-29',
+                'title' => 'Clear Festival penalties',
+                'items' => [
+                    'Rubric deductions are now labelled Penalties, while separately entered deductions are labelled Additional penalties across Festival screens.',
+                    'Participant results highlight penalties in red and show deducted criterion scores with a minus sign.',
+                ],
+                'meta' => 'Festival penalty labels and score presentation.',
+            ],
+            [
                 'version' => '0.196.4',
                 'date' => '2026-11-29',
                 'title' => 'Clearer participant result scorecards',
@@ -1989,6 +1999,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.5',
+                'date' => '2026-11-29',
+                'title' => 'Зрозумілі штрафи фестивалю',
+                'items' => [
+                    'Віднімання за критеріями тепер позначені як «Штрафи», а окремо внесені — як «Додаткові штрафи» на всіх екранах фестивалю.',
+                    'У результатах учасника штрафи виділені червоним, а бали штрафних критеріїв показані зі знаком мінус.',
+                ],
+                'meta' => 'Назви штрафів та відображення балів фестивалю.',
+            ],
             [
                 'version' => '0.196.4',
                 'date' => '2026-11-29',

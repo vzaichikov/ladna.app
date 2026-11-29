@@ -73,7 +73,11 @@ class FestivalPublishedResultVisibilityTest extends TestCase
         [$account, $edition, $category] = $this->festival();
         $entry = $this->entry($category, 'OWN-PERFORMANCE', 'Own Performer');
         $this->publish($entry);
-        $this->sheet($entry, 'OWN-OVERALL-FEEDBACK', 'OWN-CRITERION-FEEDBACK');
+        $sheet = $this->sheet($entry, 'OWN-OVERALL-FEEDBACK', 'OWN-CRITERION-FEEDBACK');
+        $penalties = $sheet->rubric->sections()->create(['account_id' => $account->id, 'name' => 'Timing', 'contribution' => 'deduction']);
+        $timing = $penalties->criteria()->create(['account_id' => $account->id, 'name' => 'Time limit', 'max_score' => 5]);
+        $penalties->criteria()->create(['account_id' => $account->id, 'name' => 'No penalty', 'max_score' => 5]);
+        $sheet->scores()->create(['account_id' => $account->id, 'festival_rubric_criterion_id' => $timing->id, 'score' => '1.2500']);
         $entry->penalties()->create(['account_id' => $account->id, 'points' => 0.75, 'reason' => 'OWN-PENALTY-REASON']);
         $this->nomination($edition, 'OWN-SPECIAL-AWARD', $entry);
         $other = $this->entry($category, 'OTHER-PERFORMANCE', 'Other Performer');
@@ -86,6 +90,10 @@ class FestivalPublishedResultVisibilityTest extends TestCase
             ->assertSee('data-festival-personal-results', false)
             ->assertSeeInOrder(['data-festival-personal-results', __('app.festival_registration_progress')], false)
             ->assertSee('87.4')->assertSee('PRIVATE-CRITERION')->assertSee('8.3')
+            ->assertSee('Штрафи')->assertSee('Додаткові штрафи')
+            ->assertSee('−1.3')->assertSee('−0.8')->assertSee('0.0')
+            ->assertDontSee('−8.3')->assertDontSee('−0.0')
+            ->assertDontSee('Віднімає бали')->assertDontSee('Відрахування за критеріями')
             ->assertDontSee('87.4321')->assertDontSee('8.2500')->assertDontSee('0.0000')
             ->assertSee(__('app.festival_judge_total'))->assertSee(__('app.festival_criterion_feedback'))
             ->assertSee('OWN-OVERALL-FEEDBACK')->assertSee('OWN-CRITERION-FEEDBACK')
