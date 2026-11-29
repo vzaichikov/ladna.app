@@ -191,6 +191,15 @@ class FestivalBattleController extends Controller
         return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_round_closed'));
     }
 
+    public function reopenManualRound(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+        $manual->reopenRound($festivalEdition, $festivalBattleRound, $request->user());
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_round_reopened'));
+    }
+
     public function createManualMatch(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound): View
     {
         $permissions = $this->managerPermissions($request, $account, $festivalEdition);
@@ -298,6 +307,12 @@ class FestivalBattleController extends Controller
             'entries' => FestivalEntry::query()->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
                 ->where('festival_category_id', $round->festival_category_id)->where('status', FestivalEntryStatus::Accepted)
                 ->orderBy('entry_name')->orderBy('id')->get(['id', 'entry_name', 'code']),
+            'participatedEntryIds' => $round->matches()
+                ->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
+                ->where('status', FestivalBattleMatchStatus::Completed)
+                ->get(['entry_a_id', 'entry_b_id'])
+                ->flatMap(fn (FestivalBattleMatch $battle): array => [$battle->entry_a_id, $battle->entry_b_id])
+                ->filter()->unique()->values(),
             'workspacePermissions' => $permissions,
         ]);
     }

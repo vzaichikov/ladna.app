@@ -11,22 +11,34 @@
             @if ($edition->active_battle_match_id)
                 <p class="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ __('app.festival_battle_replace_active_copy') }}</p>
             @endif
-            <form method="POST" action="{{ $match ? route('dashboard.accounts.festivals.judging.battles.manual.matches.update', [$account, $edition, $match]) : route('dashboard.accounts.festivals.judging.battles.manual.matches.store', [$account, $edition, $battleRound]) }}" class="mt-5 space-y-5">
+            <form method="POST" action="{{ $match ? route('dashboard.accounts.festivals.judging.battles.manual.matches.update', [$account, $edition, $match]) : route('dashboard.accounts.festivals.judging.battles.manual.matches.store', [$account, $edition, $battleRound]) }}" class="mt-5 space-y-5" data-battle-pair-form>
                 @csrf
                 @if ($match) @method('PUT') @endif
+                <div class="flex flex-wrap items-center gap-3">
+                    <x-ui.button type="button" variant="secondary" data-battle-random-pair :disabled="$entries->whereNotIn('id', $participatedEntryIds)->count() < 2" aria-describedby="battle-random-pair-help">
+                        {{ __('app.festival_battle_random_pair') }}
+                    </x-ui.button>
+                    <p id="battle-random-pair-help" class="text-sm text-slate-600">{{ $entries->whereNotIn('id', $participatedEntryIds)->count() < 2 ? __('app.festival_battle_random_pair_unavailable') : __('app.festival_battle_random_pair_copy') }}</p>
+                </div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     @foreach (['a', 'b'] as $side)
                         @php($field = 'entry_'.$side.'_id')
-                        <div class="min-w-0">
-                            <label for="manual-entry-{{ $side }}" class="crm-label">{{ __('app.festival_battle_participant_'.$side) }}</label>
-                            <select id="manual-entry-{{ $side }}" name="{{ $field }}" required class="crm-field">
-                                <option value="">{{ __('app.festival_battle_choose_entry') }}</option>
+                        <fieldset class="min-w-0">
+                            <legend class="crm-label">{{ __('app.festival_battle_participant_'.$side) }}</legend>
+                            <div class="space-y-2">
                                 @foreach ($entries as $entry)
-                                    <option value="{{ $entry->id }}" @selected((string) old($field, $match?->{$field}) === (string) $entry->id)>{{ $entry->entry_name }}</option>
+                                    @php($participated = $participatedEntryIds->contains($entry->id))
+                                    <label class="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 transition has-checked:border-brand-500 has-checked:bg-brand-50 has-focus-visible:ring-2 has-focus-visible:ring-brand-500">
+                                        <input type="radio" name="{{ $field }}" value="{{ $entry->id }}" required data-participated="{{ $participated ? 'true' : 'false' }}" @checked((string) old($field, $match?->{$field}) === (string) $entry->id) class="size-4 shrink-0 accent-brand-600">
+                                        <span class="min-w-0 space-y-1">
+                                            <span class="block wrap-break-word text-sm font-semibold text-slate-950">{{ $entry->entry_name }}</span>
+                                            <span @class(['block text-xs', 'text-slate-500' => $participated, 'text-emerald-700' => ! $participated])>{{ $participated ? __('app.festival_battle_participated_in_round') : __('app.festival_battle_not_participated_in_round') }}</span>
+                                        </span>
+                                    </label>
                                 @endforeach
-                            </select>
+                            </div>
                             @error($field)<p role="alert" class="mt-1 text-sm text-rose-700">{{ $message }}</p>@enderror
-                        </div>
+                        </fieldset>
                     @endforeach
                 </div>
                 @error('match')<p role="alert" class="text-sm text-rose-700">{{ $message }}</p>@enderror

@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.192.0',
+                'date' => '2026-11-29',
+                'title' => 'Easier Festival battle pairing and round recovery',
+                'items' => ['Choose participants from full cards with current-round participation labels. Random selection pairs two participants who have not yet competed in the round. Closing a manual round asks for confirmation and preserves pairs, votes and results so it can be reopened.'],
+                'meta' => 'Festival battle selection and reversible round closure.',
+            ],
+            [
                 'version' => '0.191.0',
                 'date' => '2026-11-29',
                 'title' => 'Fully manual Festival battles',
@@ -1901,6 +1908,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.192.0',
+                'date' => '2026-11-29',
+                'title' => 'Зручний вибір пар і відновлення раундів фестивалю',
+                'items' => ['Обирайте учасниць із повного списку карток з позначкою участі в поточному раунді. Випадковий вибір формує пару з тих, хто ще не брав участі. Закриття ручного раунду потребує підтвердження та зберігає пари, голоси й результати, щоб раунд можна було відкрити знову.'],
+                'meta' => 'Вибір пар фестивалю та зворотне закриття раундів.',
+            ],
             [
                 'version' => '0.191.0',
                 'date' => '2026-11-29',

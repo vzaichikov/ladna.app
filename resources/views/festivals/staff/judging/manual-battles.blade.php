@@ -43,11 +43,20 @@
                                 <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.manual.rounds.edit', [$account, $edition, $battleRound])" variant="ghost" size="sm">{{ __('app.festival_battle_edit_round') }}</x-ui.button>
                                 @unless ($battleRound->closed_at)
                                     <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.manual.matches.create', [$account, $edition, $battleRound])">{{ __('app.festival_battle_choose_pair') }}</x-ui.button>
-                                    <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.rounds.close', [$account, $edition, $battleRound]) }}">
+                                    <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.rounds.close', [$account, $edition, $battleRound]) }}"
+                                        data-confirm-action data-confirm-title="{{ __('app.festival_battle_close_round') }}"
+                                        data-confirm-body="{{ __('app.festival_battle_close_round_confirm', ['round' => $battleRound->number]) }}"
+                                        data-confirm-accept="{{ __('app.festival_battle_close_round') }}" data-confirm-variant="warning" data-confirm-icon="pause">
                                         @csrf
                                         <x-ui.button type="submit" variant="secondary">{{ __('app.festival_battle_close_round') }}</x-ui.button>
                                     </form>
                                 @endunless
+                                @if ($battleRound->closed_at && ! $openRound)
+                                    <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.battles.manual.rounds.reopen', [$account, $edition, $battleRound]) }}">
+                                        @csrf
+                                        <x-ui.button type="submit" variant="secondary">{{ __('app.festival_battle_reopen_round') }}</x-ui.button>
+                                    </form>
+                                @endif
                             </div>
                         </div>
                         @if (! $battleRound->closed_at && $battleRound->matches->contains(fn ($item) => $item->status->value !== 'completed'))

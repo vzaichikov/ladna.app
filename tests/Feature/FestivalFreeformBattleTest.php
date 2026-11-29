@@ -7,6 +7,7 @@ use App\Actions\Festivals\FinalizeFestivalBattleMatch;
 use App\Actions\Festivals\GenerateFestivalBattleBracket;
 use App\Actions\Festivals\ManageManualFestivalBattles;
 use App\Models\Account;
+use App\Models\FestivalActivityLog;
 use App\Models\FestivalBattleJudgeVote;
 use App\Models\FestivalBattleMatch;
 use App\Models\FestivalCategory;
@@ -111,7 +112,7 @@ class FestivalFreeformBattleTest extends TestCase
         $this->assertSame($before, $match->refresh()->getAttributes());
     }
 
-    public function test_closing_a_round_cancels_unfinished_pair_and_leaves_completed_history(): void
+    public function test_closing_and_reopening_a_round_preserves_unfinished_votes_and_completed_history(): void
     {
         [$edition, $category, $owner] = $this->festival();
         $entries = $this->entries($category, 3);
@@ -122,14 +123,98 @@ class FestivalFreeformBattleTest extends TestCase
         $active = $flow->saveMatch($edition, $round, $owner, $entries[1]->id, $entries[2]->id);
         $this->vote($active);
         $active->update(['audience_votes_a' => 30, 'audience_votes_b' => 70]);
+        $before = $active->refresh()->getAttributes();
+        $completedBefore = $completed->refresh()->getAttributes();
         $flow->closeRound($edition, $round, $owner);
         $this->assertNotNull($round->refresh()->closed_at);
         $this->assertNull($edition->refresh()->active_battle_match_id);
         $this->assertModelExists($completed);
-        $this->assertModelMissing($active);
-        $this->assertSame(1, $round->matches()->count());
+        $this->assertSame($before, $active->refresh()->getAttributes());
+        $this->assertSame(1, $active->votes()->count());
+        $this->assertSame(2, $round->matches()->count());
+        $this->assertFalse($active->isOpenForScoring($edition));
+        $flow->reopenRound($edition, $round, $owner);
+        $this->assertNull($round->refresh()->closed_at);
+        $this->assertSame($active->id, $edition->refresh()->active_battle_match_id);
+        $this->assertSame($before, $active->refresh()->getAttributes());
+        $this->assertSame($completedBefore, $completed->refresh()->getAttributes());
+        $this->assertTrue($active->isOpenForScoring($edition));
+        $this->assertSame(1, $active->votes()->count());
+        $flow->closeRound($edition, $round, $owner);
         $this->expectException(ValidationException::class);
         $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[2]->id);
+    }
+
+    public function test_reopening_does_not_replace_another_open_round_or_active_pair(): void
+    {
+        [$edition, $category, $owner] = $this->festival();
+        $entries = $this->entries($category, 2);
+        $flow = app(ManageManualFestivalBattles::class);
+        $round = $flow->startRound($edition, $category, $owner);
+        $original = $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[1]->id);
+        $flow->closeRound($edition, $round, $owner);
+        $nextRound = $flow->startRound($edition, $category, $owner);
+        try {
+            $flow->reopenRound($edition, $round, $owner);
+            $this->fail('Reopened alongside another open round in the category.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('round', $exception->errors());
+        }
+        $flow->closeRound($edition, $nextRound, $owner);
+        $otherCategory = FestivalCategory::factory()->for($edition)->create([
+            'account_id' => $edition->account_id, 'competition_format' => 'knockout',
+        ]);
+        $otherEntries = $this->entries($otherCategory, 2);
+        $otherRound = $flow->startRound($edition, $otherCategory, $owner);
+        $active = $flow->saveMatch($edition, $otherRound, $owner, $otherEntries[0]->id, $otherEntries[1]->id);
+        try {
+            $flow->reopenRound($edition, $round, $owner);
+            $this->fail('Reopening replaced another active pair.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('round', $exception->errors());
+        }
+        $this->assertNotNull($round->refresh()->closed_at);
+        $this->assertSame($active->id, $edition->refresh()->active_battle_match_id);
+        $this->assertModelExists($original);
+        $this->assertModelExists($active);
+    }
+
+    public function test_closed_round_can_be_restored_after_switching_battle_modes(): void
+    {
+        [$edition, $category, $owner] = $this->festival();
+        $entries = $this->entries($category, 2);
+        $flow = app(ManageManualFestivalBattles::class);
+        $round = $flow->startRound($edition, $category, $owner);
+        $match = $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $entries[1]->id);
+        $this->vote($match);
+        $flow->closeRound($edition, $round, $owner);
+        app(ControlFestivalBattles::class)->execute($edition, $owner, false);
+        app(ControlFestivalBattles::class)->execute($edition, $owner, true);
+        $this->assertModelExists($match);
+        $this->assertSame(1, $match->votes()->count());
+        $flow->reopenRound($edition, $round, $owner);
+        $this->assertSame($match->id, $edition->refresh()->active_battle_match_id);
+    }
+
+    public function test_reopening_an_empty_round_is_idempotent_and_does_not_change_another_category_active_pair(): void
+    {
+        [$edition, $category, $owner] = $this->festival();
+        $flow = app(ManageManualFestivalBattles::class);
+        $round = $flow->startRound($edition, $category, $owner, true);
+        $flow->closeRound($edition, $round, $owner);
+        $otherCategory = FestivalCategory::factory()->for($edition)->create([
+            'account_id' => $edition->account_id, 'competition_format' => 'knockout',
+        ]);
+        $entries = $this->entries($otherCategory, 2);
+        $otherRound = $flow->startRound($edition, $otherCategory, $owner);
+        $active = $flow->saveMatch($edition, $otherRound, $owner, $entries[0]->id, $entries[1]->id);
+        $flow->reopenRound($edition, $round, $owner);
+        $flow->reopenRound($edition, $round, $owner);
+        $this->assertNull($round->refresh()->closed_at);
+        $this->assertTrue($round->is_final);
+        $this->assertSame($active->id, $edition->refresh()->active_battle_match_id);
+        $this->assertSame(0, $round->matches()->count());
+        $this->assertSame(1, FestivalActivityLog::where('festival_edition_id', $edition->id)->where('action', 'battle.manual_round_reopened')->count());
     }
 
     public function test_empty_rounds_can_close_and_final_designation_can_change_without_touching_matches(): void
@@ -238,6 +323,7 @@ class FestivalFreeformBattleTest extends TestCase
         foreach ([
             fn () => $flow->startRound($edition, $otherCategory, $owner),
             fn () => $flow->closeRound($edition, $foreignRound, $owner),
+            fn () => $flow->reopenRound($edition, $foreignRound, $owner),
             fn () => $flow->removeMatch($edition, $foreignMatch, $owner),
             fn () => $flow->saveMatch($edition, $foreignRound, $owner, $entries[0]->id, $entries[1]->id),
             fn () => $flow->saveMatch($edition, $round, $owner, $entries[0]->id, $foreignEntries[0]->id),

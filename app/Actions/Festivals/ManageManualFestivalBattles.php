@@ -67,11 +67,37 @@ class ManageManualFestivalBattles
             if ($unfinished->contains('id', $edition->active_battle_match_id)) {
                 $edition->update(['active_battle_match_id' => null]);
             }
-            foreach ($unfinished as $match) {
-                $this->discardMatch($match, $edition, $actor);
-            }
             $round->update(['closed_at' => now()]);
             $this->activity->record($round, 'battle.manual_round_closed', $edition, $actor);
+
+            return $round;
+        }, 3);
+    }
+
+    public function reopenRound(FestivalEdition $edition, FestivalBattleRound $round, User $actor): FestivalBattleRound
+    {
+        return DB::transaction(function () use ($edition, $round, $actor): FestivalBattleRound {
+            $edition = $this->lockEdition($edition);
+            $round = $this->lockRound($edition, $round);
+            if ($round->closed_at === null) {
+                return $round;
+            }
+            $otherOpenRound = FestivalBattleRound::query()->where('account_id', $edition->account_id)
+                ->where('festival_edition_id', $edition->id)->where('festival_category_id', $round->festival_category_id)
+                ->whereKeyNot($round->id)->whereNull('closed_at')->lockForUpdate()->first();
+            if ($otherOpenRound !== null) {
+                throw ValidationException::withMessages(['round' => __('app.festival_battle_reopen_other_round')]);
+            }
+            $unfinished = $round->matches()->where('status', '!=', FestivalBattleMatchStatus::Completed->value)
+                ->lockForUpdate()->first();
+            if ($unfinished !== null && $edition->active_battle_match_id !== null) {
+                throw ValidationException::withMessages(['round' => __('app.festival_battle_reopen_active_pair')]);
+            }
+            $round->update(['closed_at' => null]);
+            if ($unfinished !== null) {
+                $edition->update(['active_battle_match_id' => $unfinished->id]);
+            }
+            $this->activity->record($round, 'battle.manual_round_reopened', $edition, $actor);
 
             return $round;
         }, 3);

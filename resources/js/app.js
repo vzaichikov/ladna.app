@@ -10395,6 +10395,41 @@ function initFestivalJudgeList(root = document.querySelector('[data-festival-jud
     updateTimers();
 }
 
+function initFestivalBattlePairForms() {
+    document.querySelectorAll('[data-battle-pair-form]').forEach((form) => {
+        const button = form.querySelector('[data-battle-random-pair]');
+        const entriesA = [...form.querySelectorAll('input[name="entry_a_id"]')];
+        const entriesB = [...form.querySelectorAll('input[name="entry_b_id"]')];
+
+        if (!button || form.dataset.randomPairReady === 'true') {
+            return;
+        }
+
+        form.dataset.randomPairReady = 'true';
+        const candidates = entriesA
+            .filter((input) => !input.disabled && input.dataset.participated === 'false'
+                && entriesB.some((other) => other.value === input.value && !other.disabled && other.dataset.participated === 'false'))
+            .map((input) => input.value);
+        button.disabled = candidates.length < 2;
+
+        button.addEventListener('click', () => {
+            if (candidates.length < 2) {
+                return;
+            }
+
+            const remaining = [...candidates];
+            const selectedA = remaining.splice(Math.floor(Math.random() * remaining.length), 1)[0];
+            const selectedB = remaining[Math.floor(Math.random() * remaining.length)];
+            const entryA = entriesA.find((input) => input.value === selectedA);
+            const entryB = entriesB.find((input) => input.value === selectedB);
+            entryA.checked = true;
+            entryB.checked = true;
+            entryA.dispatchEvent(new Event('change', { bubbles: true }));
+            entryB.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+}
+
 function initFestivalScoreSheets() {
     document.querySelectorAll('[data-festival-score-sheet]').forEach((form) => {
         if (form.dataset.scoreSheetReady === 'true') {
@@ -10945,6 +10980,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initFestivalTimeline();
     initFestivalJudgeList();
     initFestivalBattleVoting();
+    initFestivalBattlePairForms();
     initFestivalScoreSheets();
     initFestivalRealtimeResults();
     initFestivalResultTable();

@@ -32,6 +32,7 @@ class ControlFestivalBattles
             $edition->forceFill(['manual_battle_control' => $manual, 'active_battle_match_id' => null])->save();
             $unfinished = FestivalBattleMatch::query()->where('account_id', $edition->account_id)
                 ->where('festival_edition_id', $edition->id)->whereNotNull('festival_battle_round_id')
+                ->whereHas('manualRound', fn ($query) => $query->whereNull('closed_at'))
                 ->where('status', '!=', FestivalBattleMatchStatus::Completed->value)->lockForUpdate()->get();
             foreach ($unfinished as $match) {
                 $this->activity->record($match, 'battle.manual_pair_cancelled', $edition, $actor);
