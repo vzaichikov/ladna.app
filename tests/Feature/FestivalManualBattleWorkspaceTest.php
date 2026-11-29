@@ -306,7 +306,7 @@ class FestivalManualBattleWorkspaceTest extends TestCase
         $a = $this->entry($category, 'Old bracket placeholder');
         $auto = FestivalBattleMatch::factory()->create(['account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_category_id' => $category->id, 'entry_a_id' => $a->id, 'entry_b_id' => null, 'status' => 'completed', 'winner_entry_id' => $a->id, 'combined_percentage_a' => 100, 'combined_percentage_b' => 0, 'round' => 1, 'position' => 1]);
         $this->actingAs($owner)->get($this->index($account, $edition))->assertOk()->assertDontSee('data-battle-match="'.$auto->id.'"', false)
-            ->assertDontSee('Old bracket placeholder')->assertSee(__('app.festival_battle_manual_empty'));
+            ->assertSee(__('app.festival_battle_manual_empty'));
         $edition->update(['manual_battle_control' => false]);
         $response = $this->get($this->index($account, $edition))->assertOk()->assertSee('Old bracket placeholder')
             ->assertSee(__('app.festival_battle_bye_label'))->assertSee(__('app.festival_battle_bye_copy'))

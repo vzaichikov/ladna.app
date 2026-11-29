@@ -37,6 +37,9 @@ class UpdateFestivalBattleRound
             $votedMatchIds = FestivalBattleJudgeVote::query()->whereIn('festival_battle_match_id', $matches->modelKeys())
                 ->lockForUpdate()->pluck('festival_battle_match_id')->unique();
             $currentRound = $matches->where('status', '!=', FestivalBattleMatchStatus::Completed)->min('round');
+            $eliminatedIds = FestivalEntry::query()->where('account_id', $edition->account_id)
+                ->where('festival_edition_id', $edition->id)->where('festival_category_id', $category->id)
+                ->where('battle_eliminated', true)->lockForUpdate()->pluck('id');
 
             if ($edition->manual_battle_control || $round !== $currentRound) {
                 $this->locked();
@@ -45,6 +48,7 @@ class UpdateFestivalBattleRound
             $roundMatches = $matches->where('round', $round);
             $futureMatches = $matches->where('round', '>', $round);
             $protected = fn (FestivalBattleMatch $match): bool => $match->id === $edition->active_battle_match_id
+                || $eliminatedIds->contains($match->entry_a_id) || $eliminatedIds->contains($match->entry_b_id)
                 || $votedMatchIds->contains($match->id)
                 || $match->audience_votes_a !== null || $match->audience_votes_b !== null
                 || ($match->status === FestivalBattleMatchStatus::Completed && $match->entry_a_id !== null && $match->entry_b_id !== null);

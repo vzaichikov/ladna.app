@@ -10916,6 +10916,65 @@ function initFestivalResultTable(root = document.querySelector('[data-festival-r
     });
 }
 
+function initFestivalBattleEliminations() {
+    const modal = document.querySelector('[data-battle-eliminations]');
+    const opener = document.querySelector('[data-battle-eliminations-open]');
+    if (!modal || !opener) {
+        return;
+    }
+
+    opener.addEventListener('click', () => {
+        modal.showModal();
+        document.body.classList.add('overflow-hidden');
+    });
+    modal.querySelector('[data-battle-eliminations-close]')?.addEventListener('click', () => modal.close());
+    modal.addEventListener('close', () => {
+        document.body.classList.remove('overflow-hidden');
+        opener.focus();
+    });
+    modal.addEventListener('click', (event) => {
+        const bounds = modal.getBoundingClientRect();
+        if (event.target === modal && (event.clientX < bounds.left || event.clientX > bounds.right
+            || event.clientY < bounds.top || event.clientY > bounds.bottom)) {
+            modal.close();
+        }
+    });
+    modal.querySelectorAll('[data-battle-elimination-form]').forEach((form) => {
+        const checkbox = form.querySelector('input[type="checkbox"]');
+        const status = form.querySelector('[data-battle-elimination-status]');
+        checkbox.addEventListener('change', () => form.requestSubmit());
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            if (form.getAttribute('aria-busy') === 'true') {
+                return;
+            }
+            const formData = new FormData(form);
+            status.textContent = '';
+            setFormDisabled(form, true);
+            try {
+                const response = await fetch(form.action, {
+                    method: form.method.toUpperCase(), body: formData, credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok || typeof payload.eliminated !== 'boolean') {
+                    throw new Error(payload.message || status.dataset.errorMessage);
+                }
+                checkbox.checked = payload.eliminated;
+                checkbox.defaultChecked = payload.eliminated;
+                status.className = 'mt-1 text-sm text-emerald-700';
+                status.textContent = payload.message;
+            } catch (error) {
+                checkbox.checked = checkbox.defaultChecked;
+                status.className = 'mt-1 text-sm text-rose-700';
+                status.textContent = error.message || status.dataset.errorMessage;
+            } finally {
+                setFormDisabled(form, false);
+            }
+        });
+    });
+}
+
 function initFestivalNominationAssignments(root = document.querySelector('[data-festival-nomination-assignments]')) {
     if (!root || root.dataset.nominationAssignmentsReady === 'true') {
         return;
@@ -10968,6 +11027,7 @@ function initFestivalNominationAssignments(root = document.querySelector('[data-
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    initFestivalBattleEliminations();
     initFestivalAssignedAdmissionType();
     initFestivalHallLayout();
     initCustomerCart();

@@ -6,12 +6,17 @@
 <x-festivals.staff.workspace :$account :$edition :permissions="$workspacePermissions">
     <x-ui.page-header :title="__('app.festival_battles')" :copy="__('app.festival_battles_page_copy')">
         <x-slot:actions>
+            <x-ui.button type="button" variant="secondary" data-battle-eliminations-open aria-haspopup="dialog" aria-controls="battle-eliminations">
+                <x-ui.icon name="list-checks" class="h-4 w-4" />
+                {{ __('app.festival_battle_eliminations') }}
+            </x-ui.button>
             <x-ui.button :href="route('dashboard.accounts.festivals.judging.battles.participants.create', [$account, $edition])">
                 <x-ui.icon name="plus" class="h-4 w-4" />
                 {{ __('app.festival_battle_quick_add') }}
             </x-ui.button>
         </x-slot:actions>
     </x-ui.page-header>
+    @include('festivals.staff.judging.battle-eliminations')
 
     <x-ui.panel class="mb-6">
         <div class="flex flex-wrap items-center justify-between gap-4">

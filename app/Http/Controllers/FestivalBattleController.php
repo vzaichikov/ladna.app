@@ -7,6 +7,7 @@ use App\Actions\Festivals\FinalizeFestivalBattleMatch;
 use App\Actions\Festivals\GenerateFestivalBattleBracket;
 use App\Actions\Festivals\ManageManualFestivalBattles;
 use App\Actions\Festivals\QuickAddFestivalBattleParticipant;
+use App\Actions\Festivals\SetFestivalBattleElimination;
 use App\Actions\Festivals\UpdateFestivalBattleRound;
 use App\Enums\FestivalBattleMatchStatus;
 use App\Enums\FestivalCompetitionFormat;
@@ -18,6 +19,7 @@ use App\Http\Requests\SaveFestivalBattleBracketRequest;
 use App\Http\Requests\SaveManualFestivalBattleMatchRequest;
 use App\Http\Requests\SaveManualFestivalBattleRoundRequest;
 use App\Http\Requests\StoreFestivalBattleParticipantRequest;
+use App\Http\Requests\UpdateFestivalBattleEliminationRequest;
 use App\Http\Requests\UpdateFestivalBattleRoundRequest;
 use App\Models\Account;
 use App\Models\FestivalBattleMatch;
@@ -27,6 +29,7 @@ use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
 use App\Models\FestivalJudgeAssignment;
 use App\Support\Festivals\FestivalWorkspaceAccess;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -69,6 +72,11 @@ class FestivalBattleController extends Controller
             'account' => $account,
             'edition' => $festivalEdition,
             'categories' => $categories,
+            'battleEntries' => FestivalEntry::query()->where('account_id', $account->id)
+                ->where('festival_edition_id', $festivalEdition->id)->whereIn('festival_category_id', $categories->modelKeys())
+                ->where(fn ($query) => $query->where('status', FestivalEntryStatus::Accepted)->orWhere('battle_eliminated', true))
+                ->orderBy('entry_name')->orderBy('id')->get(['id', 'festival_category_id', 'entry_name', 'code', 'battle_eliminated'])
+                ->groupBy('festival_category_id'),
             'matchesByCategory' => $matches,
             'manualRoundsByCategory' => FestivalBattleRound::query()->where('account_id', $account->id)
                 ->where('festival_edition_id', $festivalEdition->id)
@@ -105,9 +113,11 @@ class FestivalBattleController extends Controller
         }
         $pairCount = intdiv($bracketSize, 2);
         $firstRound = $matches->where('round', 1)->values();
+        $reuseFirstRound = $firstRound->count() === $pairCount && $firstRound->every(fn (FestivalBattleMatch $match): bool => ($match->entry_a_id === null || $entries->contains('id', $match->entry_a_id))
+            && ($match->entry_b_id === null || $entries->contains('id', $match->entry_b_id)));
         $pairs = collect(range(0, $pairCount - 1))->map(fn (int $index): array => [
-            'entry_a_id' => $firstRound->count() === $pairCount ? $firstRound[$index]->entry_a_id : $entries->get($index)?->id,
-            'entry_b_id' => $firstRound->count() === $pairCount ? $firstRound[$index]->entry_b_id : $entries->get($pairCount + $index)?->id,
+            'entry_a_id' => $reuseFirstRound ? $firstRound[$index]->entry_a_id : $entries->get($index)?->id,
+            'entry_b_id' => $reuseFirstRound ? $firstRound[$index]->entry_b_id : $entries->get($pairCount + $index)?->id,
         ])->all();
 
         return view('festivals.staff.judging.battle-pairs', [
@@ -249,6 +259,17 @@ class FestivalBattleController extends Controller
         return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_deleted'));
     }
 
+    public function updateElimination(UpdateFestivalBattleEliminationRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalEntry $festivalEntry, SetFestivalBattleElimination $elimination): JsonResponse|RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $entry = $elimination->execute($festivalEdition, $festivalEntry, $request->user(), (bool) $request->validated('eliminated'));
+        $message = __('app.festival_battle_elimination_saved');
+
+        return $request->expectsJson()
+            ? response()->json(['message' => $message, 'eliminated' => $entry->battle_eliminated])
+            : to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', $message);
+    }
+
     public function createParticipant(Request $request, Account $account, FestivalEdition $festivalEdition): View
     {
         $permissions = $this->managerPermissions($request, $account, $festivalEdition);
@@ -306,6 +327,7 @@ class FestivalBattleController extends Controller
             'account' => $account, 'edition' => $edition, 'battleRound' => $round, 'category' => $round->category, 'match' => $match,
             'entries' => FestivalEntry::query()->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
                 ->where('festival_category_id', $round->festival_category_id)->where('status', FestivalEntryStatus::Accepted)
+                ->where('battle_eliminated', false)
                 ->orderBy('entry_name')->orderBy('id')->get(['id', 'entry_name', 'code']),
             'participatedEntryIds' => $round->matches()
                 ->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
@@ -330,7 +352,9 @@ class FestivalBattleController extends Controller
         abort_unless($festivalCategory->is_active && $festivalCategory->competition_format === FestivalCompetitionFormat::Knockout, 404);
         $matches = FestivalBattleMatch::query()->where('account_id', $account->id)->where('festival_edition_id', $festivalEdition->id)
             ->where('festival_category_id', $festivalCategory->id)->whereNull('festival_battle_round_id')->with(['entryA', 'entryB'])->withCount('votes')->orderBy('position')->get();
-        $protected = fn (FestivalBattleMatch $match): bool => $this->bracketLocked(collect([$match])) || $match->id === $festivalEdition->active_battle_match_id;
+        $protectedByResults = fn (FestivalBattleMatch $match): bool => $this->bracketLocked(collect([$match])) || $match->id === $festivalEdition->active_battle_match_id;
+        $protected = fn (FestivalBattleMatch $match): bool => $protectedByResults($match)
+            || $match->entryA?->battle_eliminated || $match->entryB?->battle_eliminated;
         $currentRound = $matches->where('status', '!=', FestivalBattleMatchStatus::Completed)->min('round');
         $locked = $round !== $currentRound || $matches->where('round', '>', $round)->contains($protected);
         $editable = $matches->where('round', $round)->reject($protected)->values();
@@ -342,6 +366,8 @@ class FestivalBattleController extends Controller
             'pairs' => $editable->map(fn (FestivalBattleMatch $match): array => ['match_id' => $match->id, 'position' => $match->position, 'entry_a_id' => $match->entry_a_id, 'entry_b_id' => $match->entry_b_id])->all(),
             'locked' => $locked || $editable->isEmpty(), 'hasBracket' => true, 'round' => $round,
             'frozenMatches' => $matches->where('round', $round)->filter($protected),
+            'eliminationLockedMatchIds' => $matches->where('round', $round)
+                ->filter(fn (FestivalBattleMatch $match): bool => $protected($match) && ! $protectedByResults($match))->pluck('id'),
             'workspacePermissions' => $permissions,
         ]);
     }

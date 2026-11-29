@@ -23,11 +23,12 @@ class FestivalEntry extends Model
     /** @use HasFactory<FestivalEntryFactory> */
     use HasFactory;
 
-    protected $attributes = ['status' => 'draft', 'qualification_status' => 'not_required'];
+    protected $attributes = ['status' => 'draft', 'qualification_status' => 'not_required', 'battle_eliminated' => false];
 
     protected function casts(): array
     {
         return [
+            'battle_eliminated' => 'boolean',
             'status' => FestivalEntryStatus::class,
             'qualification_status' => FestivalQualificationStatus::class,
             'submitted_at' => 'datetime',
@@ -43,6 +44,7 @@ class FestivalEntry extends Model
     public function scopeEligibleForBattle(Builder $query): Builder
     {
         return $query->where('status', FestivalEntryStatus::Accepted->value)
+            ->where('battle_eliminated', false)
             ->whereHas('charges', fn (Builder $charges) => $charges
                 ->where('kind', 'participation')
                 ->where('status', FestivalChargeStatus::Paid->value))

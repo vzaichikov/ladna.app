@@ -123,6 +123,7 @@ class ManageManualFestivalBattles
             abort_unless($category->competition_format === FestivalCompetitionFormat::Knockout, 404);
             $entries = FestivalEntry::query()->where('account_id', $edition->account_id)->where('festival_edition_id', $edition->id)
                 ->where('festival_category_id', $category->id)->where('status', FestivalEntryStatus::Accepted->value)
+                ->where('battle_eliminated', false)
                 ->whereKey([$entryAId, $entryBId])->orderBy('id')->lockForUpdate()->get();
             if ($entryAId === $entryBId || $entries->count() !== 2) {
                 throw ValidationException::withMessages(['entry_a_id' => __('app.festival_battle_manual_pair_invalid')]);

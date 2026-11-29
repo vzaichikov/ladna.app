@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.194.0',
+                'date' => '2026-11-29',
+                'title' => 'Manage eliminated battle participants',
+                'items' => ['Mark or restore participants from the battles page. Eliminated participants are excluded from new pair selection and random draws, while existing battles, results, payments and admission passes stay unchanged.'],
+                'meta' => 'Festival battle participant availability.',
+            ],
+            [
                 'version' => '0.193.2',
                 'date' => '2026-11-29',
                 'title' => 'Clearer Festival score limits',
@@ -1929,6 +1936,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.194.0',
+                'date' => '2026-11-29',
+                'title' => 'Керування вибулими учасниками батлів',
+                'items' => ['Позначайте вибулих учасників або повертайте їх до вибору на сторінці батлів. Вибулі не пропонуються для нових пар і випадкового вибору, а наявні батли, результати, оплата та пропуски зберігаються.'],
+                'meta' => 'Festival battle participant availability.',
+            ],
             [
                 'version' => '0.193.2',
                 'date' => '2026-11-29',

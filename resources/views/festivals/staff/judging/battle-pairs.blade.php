@@ -11,7 +11,7 @@
         <p class="mt-2 text-sm text-slate-600">{{ isset($round) ? __('app.festival_battle_remaining_count', ['count' => $entries->count()]) : __('app.festival_battle_manual_count', ['count' => $entries->count()]) }}</p>
 
         @foreach (($frozenMatches ?? collect()) as $frozen)
-            <p class="mt-3 rounded-xl bg-stone-100 p-3 text-sm text-slate-600">{{ __('app.festival_battle_pair', ['number' => $frozen->position]) }}: {{ $frozen->entryA?->entry_name }} · {{ $frozen->entryB?->entry_name }} — {{ __('app.festival_battle_pair_locked') }}</p>
+            <p class="mt-3 rounded-xl bg-stone-100 p-3 text-sm text-slate-600">{{ __('app.festival_battle_pair', ['number' => $frozen->position]) }}: {{ $frozen->entryA?->entry_name }} · {{ $frozen->entryB?->entry_name }} — {{ ($eliminationLockedMatchIds ?? collect())->contains($frozen->id) ? __('app.festival_battle_pair_eliminated') : __('app.festival_battle_pair_locked') }}</p>
         @endforeach
         @if ($locked)
             <p role="status" class="mt-4 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">{{ isset($round) ? __('app.festival_battle_round_edit_locked') : __('app.festival_battle_regeneration_locked') }}</p>
