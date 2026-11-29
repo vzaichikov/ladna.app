@@ -528,7 +528,7 @@ class FestivalOnlineStreamingTest extends TestCase
         $this->assertSame(FestivalTicketOrderStatus::Pending, $replacement->status);
     }
 
-    public function test_three_ip_leases_are_normalized_idempotent_expiring_and_never_store_raw_ips(): void
+    public function test_five_ip_leases_are_normalized_idempotent_expiring_and_never_store_raw_ips(): void
     {
         [$account, $edition, $owner] = $this->festival();
         $stream = FestivalOnlineStream::factory()->enabled()->for($edition, 'edition')->create(['account_id' => $account->id]);
@@ -541,19 +541,21 @@ class FestivalOnlineStreamingTest extends TestCase
         $access->acquireLease($entitlement, $guest, '::ffff:203.0.113.10');
         $access->acquireLease($entitlement, $guest, '2001:db8::1');
         $access->acquireLease($entitlement, $guest, '198.51.100.20');
-        $this->assertSame(3, $entitlement->leases()->count());
+        $access->acquireLease($entitlement, $guest, '198.51.100.21');
+        $access->acquireLease($entitlement, $guest, '198.51.100.22');
+        $this->assertSame(5, $entitlement->leases()->count());
         $this->assertFalse(DB::table('festival_stream_ip_leases')->pluck('ip_hash')->contains('203.0.113.10'));
 
         try {
             $access->acquireLease($entitlement, $guest, '192.0.2.30');
-            $this->fail('A fourth active public IP was accepted.');
+            $this->fail('A sixth active public IP was accepted.');
         } catch (ValidationException $exception) {
             $this->assertArrayHasKey('stream', $exception->errors());
         }
 
         $entitlement->leases()->oldest('id')->firstOrFail()->update(['expires_at' => now()->subSecond()]);
         $access->acquireLease($entitlement, $guest, '192.0.2.30');
-        $this->assertSame(3, $entitlement->leases()->count());
+        $this->assertSame(5, $entitlement->leases()->count());
 
         $this->actingAs($owner)->delete(route('dashboard.accounts.festivals.online-stream.reset-leases', [$account, $edition]))
             ->assertSessionHasNoErrors();
@@ -589,13 +591,56 @@ class FestivalOnlineStreamingTest extends TestCase
 
         $this->withServerVariables(['REMOTE_ADDR' => '2001:db8::16'])->get($bootstrapUrl)->assertRedirect();
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.17'])->get($bootstrapUrl)->assertRedirect();
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.18'])->get($bootstrapUrl)->assertForbidden();
-        $this->assertSame(3, $entitlement->leases()->count());
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.18'])->get($bootstrapUrl)->assertRedirect();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.19'])->get($bootstrapUrl)->assertRedirect();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.20'])->get($bootstrapUrl)->assertForbidden();
+        $this->assertSame(5, $entitlement->leases()->count());
         $this->travel(31)->seconds();
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.15'])->get($bootstrapUrl)->assertForbidden();
         $this->travelBack();
         $entitlement->ticket->update(['status' => FestivalTicketStatus::Voided]);
         $this->get($bootstrapUrl)->assertForbidden();
+    }
+
+    #[DataProvider('streamProviders')]
+    public function test_paid_viewer_can_reconnect_after_network_change_and_idle_lease_without_bypassing_revocation(FestivalStreamProvider $provider): void
+    {
+        [$account, $edition] = $this->festival();
+        $stream = FestivalOnlineStream::factory()->enabled()->youtube()->for($edition, 'edition')->create([
+            'account_id' => $account->id,
+            'provider' => $provider,
+        ]);
+        $type = FestivalAdmissionType::factory()->online($stream)->create();
+        $guest = FestivalPortalUser::factory()->guest()->for($account)->create();
+        [$order, $entitlement] = $this->issuedOnlineOrder($stream, $type, $guest);
+        $access = app(FestivalStreamAccessService::class);
+        $watchUrl = route('public.festival-orders.stream.watch', [$account->slug, $order->access_token_encrypted, $entitlement]);
+        $cookieName = $access->viewerCookieName($stream->path);
+        $playerUrl = route('festival.stream.player', $stream->path);
+        $heartbeatUrl = route('festival.stream.heartbeat', $stream->path);
+
+        foreach (['203.0.113.20', '203.0.113.21', '203.0.113.21'] as $index => $ip) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip]);
+            if ($index === 2) {
+                $this->travel(3)->minutes();
+            }
+            if ($index > 0) {
+                $this->get($heartbeatUrl)->assertForbidden();
+            }
+            $watch = $this->get($watchUrl)->assertRedirect();
+            parse_str(parse_url($watch->headers->get('Location'), PHP_URL_QUERY), $query);
+            $bootstrap = $this->get(route('festival.stream.bootstrap', ['token' => $query['token']]))->assertRedirect();
+            $this->withCookie($cookieName, $bootstrap->getCookie($cookieName)->getValue());
+            $this->get($playerUrl)->assertOk()
+                ->assertSee('data-refresh-url="'.$watchUrl.'"', false)
+                ->assertSee('data-festival-stream-reconnect', false);
+            $this->get($heartbeatUrl)->assertNoContent();
+        }
+
+        $entitlement->ticket->update(['status' => FestivalTicketStatus::Voided]);
+        $this->get($heartbeatUrl)->assertForbidden();
+        $this->get($watchUrl)->assertNotFound();
+        $this->travelBack();
     }
 
     public function test_viewer_tokens_reject_forgery_wrong_ip_path_closed_window_and_disabled_stream(): void

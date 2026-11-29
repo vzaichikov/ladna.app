@@ -24,7 +24,7 @@
         </div>
         <div class="overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl">
             @if (! $playbackOpen)
-                <div data-festival-stream-waiting data-heartbeat-url="{{ $heartbeatUrl }}" class="relative isolate flex min-h-96 flex-col justify-end overflow-hidden bg-slate-900 sm:aspect-video">
+                <div data-festival-stream-waiting data-heartbeat-url="{{ $heartbeatUrl }}" data-refresh-url="{{ $refreshUrl }}" class="relative isolate flex min-h-96 flex-col justify-end overflow-hidden bg-slate-900 sm:aspect-video">
                     @if ($heroUrl)
                         <picture class="absolute inset-0 -z-20">
                             @if ($mobileHeroUrl)
@@ -50,12 +50,15 @@
                     </div>
                 </div>
             @elseif($isYouTube)
-                <iframe data-festival-stream-player data-stream-provider="youtube" data-heartbeat-url="{{ $heartbeatUrl }}" src="{{ $youtubeEmbedUrl }}" title="{{ __('app.festival_stream_youtube_player_title') }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" scrolling="no" class="block aspect-video w-full border-0 bg-black"></iframe>
+                <iframe data-festival-stream-player data-stream-provider="youtube" data-heartbeat-url="{{ $heartbeatUrl }}" data-refresh-url="{{ $refreshUrl }}" src="{{ $youtubeEmbedUrl }}" title="{{ __('app.festival_stream_youtube_player_title') }}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen sandbox="allow-scripts allow-same-origin allow-presentation" referrerpolicy="strict-origin-when-cross-origin" scrolling="no" class="block aspect-video w-full border-0 bg-black"></iframe>
             @else
-                <video data-festival-stream-player data-stream-provider="mediamtx" data-playlist-url="{{ $playlistUrl }}" data-heartbeat-url="{{ $heartbeatUrl }}" controls autoplay playsinline class="aspect-video w-full bg-black"></video>
+                <video data-festival-stream-player data-stream-provider="mediamtx" data-playlist-url="{{ $playlistUrl }}" data-heartbeat-url="{{ $heartbeatUrl }}" data-refresh-url="{{ $refreshUrl }}" controls autoplay playsinline class="aspect-video w-full bg-black"></video>
             @endif
         </div>
-        <div data-festival-stream-error class="mt-4 hidden rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-rose-100">{{ __('app.festival_stream_unavailable') }}</div>
+        <div data-festival-stream-error class="mt-4 hidden rounded-xl border border-rose-400/30 bg-rose-500/10 p-4 text-sm text-rose-100">
+            <p>{{ __('app.festival_stream_unavailable') }}</p>
+            <a data-festival-stream-reconnect href="{{ $refreshUrl }}" class="mt-3 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{{ __('app.festival_stream_reconnect') }}</a>
+        </div>
     </div>
 </main>
 @endif

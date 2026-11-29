@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.189.4',
+                'date' => '2026-11-29',
+                'title' => 'More reliable Festival live viewing',
+                'items' => ['Temporary connection errors no longer immediately stop playback. Viewers can reconnect automatically or use the recovery button. Each ticket allows five simultaneous network connections.'],
+                'meta' => 'Festival stream recovery and connection limit.',
+            ],
+            [
                 'version' => '0.189.3',
                 'date' => '2026-11-29',
                 'title' => 'Clearer live stream access guidance',
@@ -1880,6 +1887,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.189.4',
+                'date' => '2026-11-29',
+                'title' => 'Стабільніший перегляд трансляцій Фестивалю',
+                'items' => ['Тимчасові збої зв’язку більше не зупиняють перегляд одразу. Доступ відновлюється автоматично або кнопкою перепідключення. Ліміт збільшено до п’яти одночасних мереж на квиток.'],
+                'meta' => 'Festival stream recovery and connection limit.',
+            ],
             [
                 'version' => '0.189.3',
                 'date' => '2026-11-29',

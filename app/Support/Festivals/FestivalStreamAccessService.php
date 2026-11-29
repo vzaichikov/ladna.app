@@ -56,7 +56,7 @@ class FestivalStreamAccessService
                     ->where('festival_stream_entitlement_id', $entitlement->id)
                     ->where('expires_at', '>', now())
                     ->count();
-                if ($activeLeases >= (int) config('services.festival_stream.max_ip_leases', 3)) {
+                if ($activeLeases >= (int) config('services.festival_stream.max_ip_leases', 5)) {
                     throw ValidationException::withMessages(['stream' => __('app.festival_stream_device_limit')]);
                 }
                 FestivalStreamIpLease::query()->create([
