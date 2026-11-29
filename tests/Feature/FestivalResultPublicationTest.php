@@ -61,7 +61,7 @@ class FestivalResultPublicationTest extends TestCase
         $this->actingAs($entry->portalUser, 'festival')->get($portalUrl)->assertOk()->assertSee(__('app.festival_results_pending'))->assertDontSee('PRIVATE-JUDGE-COMMENT');
 
         $this->actingAs($owner, 'web')->post(route('dashboard.accounts.festivals.judging.results.publish', [$account, $edition, $category]))->assertSessionHasNoErrors();
-        $this->actingAs($entry->portalUser, 'festival')->get($portalUrl)->assertOk()->assertDontSee(__('app.festival_results_pending'))->assertSee('PRIVATE-JUDGE-COMMENT')->assertSee('8.5000');
+        $this->actingAs($entry->portalUser, 'festival')->get($portalUrl)->assertOk()->assertDontSee(__('app.festival_results_pending'))->assertSee('PRIVATE-JUDGE-COMMENT')->assertSee('8.5')->assertDontSee('8.5000');
         $this->get($publicUrl)->assertOk()->assertDontSee('8.5000')->assertDontSee('PRIVATE-JUDGE-COMMENT');
     }
 

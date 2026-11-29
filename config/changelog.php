@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.4',
+                'date' => '2026-11-29',
+                'title' => 'Clearer participant result scorecards',
+                'items' => [
+                    'Participant results now show scores to one decimal place, with clearly labelled final scores, judge totals and deductions.',
+                    'Overall judge feedback and criterion comments have distinct panels, with compact layouts for smaller screens. Ranking calculations retain their full precision.',
+                ],
+                'meta' => 'Participant result presentation.',
+            ],
+            [
                 'version' => '0.196.3',
                 'date' => '2026-11-29',
                 'title' => 'Aligned Festival results',
@@ -1979,6 +1989,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.4',
+                'date' => '2026-11-29',
+                'title' => 'Зрозуміліші особисті результати учасників',
+                'items' => [
+                    'У результатах учасника оцінки показані з одним знаком після крапки. Підсумковий бал, оцінки суддів і відрахування мають чіткі підписи.',
+                    'Загальні відгуки суддів і коментарі до критеріїв виділені окремими блоками, з компактним оформленням для телефона. Розрахунок місць зберігає повну точність.',
+                ],
+                'meta' => 'Participant result presentation.',
+            ],
             [
                 'version' => '0.196.3',
                 'date' => '2026-11-29',

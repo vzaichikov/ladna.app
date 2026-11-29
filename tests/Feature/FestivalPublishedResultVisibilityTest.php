@@ -85,10 +85,15 @@ class FestivalPublishedResultVisibilityTest extends TestCase
             ->get(route('festival.portal.entries.show', [$account->slug, $entry]))->assertOk()
             ->assertSee('data-festival-personal-results', false)
             ->assertSeeInOrder(['data-festival-personal-results', __('app.festival_registration_progress')], false)
-            ->assertSee('87.4321')->assertSee('PRIVATE-CRITERION')->assertSee('8.2500')
+            ->assertSee('87.4')->assertSee('PRIVATE-CRITERION')->assertSee('8.3')
+            ->assertDontSee('87.4321')->assertDontSee('8.2500')->assertDontSee('0.0000')
+            ->assertSee(__('app.festival_judge_total'))->assertSee(__('app.festival_criterion_feedback'))
             ->assertSee('OWN-OVERALL-FEEDBACK')->assertSee('OWN-CRITERION-FEEDBACK')
             ->assertSee('OWN-PENALTY-REASON')->assertSee('OWN-SPECIAL-AWARD')
             ->assertDontSee('OTHER-OVERALL-FEEDBACK')->assertDontSee('OTHER-CRITERION-FEEDBACK')->assertDontSee('OTHER-SPECIAL-AWARD');
+
+        $this->assertSame('87.4321', $entry->result()->sole()->total_score);
+        $this->assertSame('8.2500', $entry->scoreSheets()->sole()->total_score);
     }
 
     public function test_private_judging_details_remain_hidden_until_the_entry_result_is_published(): void

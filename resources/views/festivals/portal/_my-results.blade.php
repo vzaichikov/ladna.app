@@ -8,7 +8,7 @@
                     <span class="min-w-0">
                         <strong class="block break-words text-lg">{{ $resultEntry->entry_name }}</strong>
                         <span class="mt-1 block text-sm text-slate-500">{{ $resultEntry->edition->title }} · {{ $resultEntry->category->name }}</span>
-                        <span class="mt-2 block text-sm font-semibold">{{ __('app.festival_result_total') }}: {{ $resultEntry->result->total_score }}</span>
+                        <span class="mt-2 block text-sm font-semibold">{{ __('app.festival_result_total') }}: {{ number_format((float) $resultEntry->result->total_score, 1, '.', '') }}</span>
                         <span class="mt-3 block text-sm font-semibold text-brand-700">{{ __('app.festival_view_full_results') }} →</span>
                     </span>
                 </a>
