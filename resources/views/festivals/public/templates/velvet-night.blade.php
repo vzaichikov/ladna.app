@@ -10,8 +10,6 @@
 @endphp
 
 <main id="festival-page-top" class="festival-velvet min-h-screen festival-page" tabindex="-1">
-    @include('festivals.public._results')
-
     <section class="velvet-hero">
         @if ($fallbackHero?->url())
             <picture class="velvet-hero-media">
@@ -106,6 +104,8 @@
             </a>
         </div>
     </section>
+
+    @include('festivals.public._results')
 
     <section class="velvet-facts" aria-label="{{ __('app.festival_overview_title') }}">
         <div class="velvet-shell velvet-facts-grid">

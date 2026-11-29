@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.2',
+                'date' => '2026-11-29',
+                'title' => 'Velvet Night results below the hero',
+                'items' => ['Published winners and nominations now appear immediately below the hero in the Velvet Night Festival template.'],
+                'meta' => 'Velvet Night results placement.',
+            ],
+            [
                 'version' => '0.196.1',
                 'date' => '2026-11-29',
                 'title' => 'Consistent Festival catalogue cards',
@@ -1965,6 +1972,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.2',
+                'date' => '2026-11-29',
+                'title' => 'Результати Velvet Night під головним банером',
+                'items' => ['Опубліковані призери й номінації тепер розташовані відразу під головним банером у шаблоні фестивалю Velvet Night.'],
+                'meta' => 'Velvet Night results placement.',
+            ],
             [
                 'version' => '0.196.1',
                 'date' => '2026-11-29',
