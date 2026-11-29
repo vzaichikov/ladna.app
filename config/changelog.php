@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.1',
+                'date' => '2026-11-29',
+                'title' => 'Consistent Festival catalogue cards',
+                'items' => ['The Festival list now uses the same image cards as the studio homepage, with dates and an Ended label.'],
+                'meta' => 'Festival catalogue cards.',
+            ],
+            [
                 'version' => '0.196.0',
                 'date' => '2026-11-29',
                 'title' => 'Public Festival winners and complete personal results',
@@ -1958,6 +1965,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.1',
+                'date' => '2026-11-29',
+                'title' => 'Єдині картки в каталозі фестивалів',
+                'items' => ['Список фестивалів використовує такі самі картки із зображеннями, як головна сторінка студії, з датами та позначкою «Завершено».'],
+                'meta' => 'Festival catalogue cards.',
+            ],
             [
                 'version' => '0.196.0',
                 'date' => '2026-11-29',

@@ -34,7 +34,7 @@ class FestivalPublicController extends Controller
     public function index(Request $request, string $accountSlug): View
     {
         $account = $this->account($request, $accountSlug);
-        $editions = FestivalEdition::query()->whereBelongsTo($account)->published()->publiclyVisible()->with('series')->orderBy('starts_at')->paginate(24);
+        $editions = FestivalEdition::query()->whereBelongsTo($account)->published()->publiclyVisible()->with(['series', 'coverMedia'])->orderBy('starts_at')->paginate(24);
 
         return view('festivals.public.index', compact('account', 'editions'));
     }
