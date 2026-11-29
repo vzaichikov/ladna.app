@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Festivals\DeleteFestivalEntry;
 use App\Actions\Festivals\RecordFestivalCashEntry;
+use App\Actions\Festivals\RestoreFestivalTicketOrder;
 use App\Enums\FestivalChargeStatus;
 use App\Enums\FestivalEntryStatus;
 use App\Enums\FestivalEntryStepStatus;
@@ -17,6 +18,7 @@ use App\Enums\FestivalTicketOrderStatus;
 use App\Enums\FestivalTicketStatus;
 use App\Http\Requests\DeleteFestivalEntryRequest;
 use App\Http\Requests\FestivalTicketRefundRequest;
+use App\Http\Requests\FestivalTicketRestoreRequest;
 use App\Http\Requests\FestivalTicketVoidRequest;
 use App\Models\Account;
 use App\Models\FestivalActivityLog;
@@ -515,6 +517,19 @@ class FestivalWorkspaceController extends Controller
             ->when($filters['type'] !== '', fn ($query) => $query->where('festival_admission_type_id', (int) $filters['type']))
             ->when($request->integer('ticket') > 0, fn ($query) => $query->whereKey($request->integer('ticket')))
             ->when($filters['source'] !== '', fn ($query) => $query->whereHas('order', fn ($orders) => $orders->where('source', $filters['source'])));
+    }
+
+    public function restoreTicketOrder(
+        FestivalTicketRestoreRequest $request,
+        Account $account,
+        FestivalEdition $festivalEdition,
+        FestivalTicketOrder $festivalTicketOrder,
+        RestoreFestivalTicketOrder $restore,
+    ): RedirectResponse {
+        $this->assertTicketOrderScope($account, $festivalEdition, $festivalTicketOrder);
+        $restore->execute($festivalTicketOrder, $request->user());
+
+        return back()->with('status', __('app.festival_order_restored'));
     }
 
     public function refundTicketOrder(

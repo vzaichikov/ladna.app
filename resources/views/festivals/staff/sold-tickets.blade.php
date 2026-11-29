@@ -10,19 +10,25 @@
                     <h3 class="font-semibold text-rose-950">{{ __('app.festival_refund_pending') }}</h3>
                     <div class="mt-4 space-y-3">
                         @foreach ($refundRequiredOrders as $refundOrder)
-                            <form method="POST" action="{{ route('dashboard.accounts.festivals.ticket-orders.refund', [$account, $edition, $refundOrder]) }}" class="grid gap-3 rounded-xl bg-white p-4 md:grid-cols-[minmax(0,1fr)_minmax(16rem,1fr)_auto] md:items-end">
-                                @csrf
-                                <div>
-                                    <strong class="font-mono text-sm">{{ $refundOrder->order_id }}</strong>
-                                    <p class="mt-1 text-sm text-slate-600">{{ $refundOrder->buyer_name }} · {{ \App\Support\MoneyFormatter::format($refundOrder->amount_cents, $refundOrder->currency) }}</p>
-                                    @if ($refundOrder->discount_cents > 0)
-                                        <p class="mt-1 text-xs font-semibold text-emerald-700">{{ __('app.subtotal') }} {{ \App\Support\MoneyFormatter::format($refundOrder->subtotal_cents, $refundOrder->currency) }} · {{ $refundOrder->promo_code }} −{{ \App\Support\MoneyFormatter::format($refundOrder->discount_cents, $refundOrder->currency) }}</p>
-                                    @endif
-                                </div>
-                                <input type="hidden" name="view" value="{{ $ticketView }}">
-                <label><span class="crm-label">{{ __('app.refund_reason') }}</span><input name="reason" required maxlength="2000" class="crm-field"></label>
-                                <x-ui.button type="submit" variant="danger">{{ __('app.festival_record_refund') }}</x-ui.button>
-                            </form>
+                            <div class="rounded-xl bg-white p-4">
+                                <form method="POST" action="{{ route('dashboard.accounts.festivals.ticket-orders.refund', [$account, $edition, $refundOrder]) }}" class="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(16rem,1fr)_auto] md:items-end">
+                                    @csrf
+                                    <div>
+                                        <strong class="font-mono text-sm">{{ $refundOrder->order_id }}</strong>
+                                        <p class="mt-1 text-sm text-slate-600">{{ $refundOrder->buyer_name }} · {{ \App\Support\MoneyFormatter::format($refundOrder->amount_cents, $refundOrder->currency) }}</p>
+                                        @if ($refundOrder->discount_cents > 0)
+                                            <p class="mt-1 text-xs font-semibold text-emerald-700">{{ __('app.subtotal') }} {{ \App\Support\MoneyFormatter::format($refundOrder->subtotal_cents, $refundOrder->currency) }} · {{ $refundOrder->promo_code }} −{{ \App\Support\MoneyFormatter::format($refundOrder->discount_cents, $refundOrder->currency) }}</p>
+                                        @endif
+                                    </div>
+                                    <input type="hidden" name="view" value="{{ $ticketView }}">
+                                    <label><span class="crm-label">{{ __('app.refund_reason') }}</span><input name="reason" required maxlength="2000" class="crm-field"></label>
+                                    <x-ui.button type="submit" variant="danger">{{ __('app.festival_record_refund') }}</x-ui.button>
+                                </form>
+                                <form method="POST" action="{{ route('dashboard.accounts.festivals.ticket-orders.restore', [$account, $edition, $refundOrder]) }}" class="mt-3" data-confirm-action data-confirm-title="{{ __('app.festival_restore_paid_order') }}" data-confirm-body="{{ __('app.festival_restore_paid_order_copy') }}" data-confirm-accept="{{ __('app.festival_restore_paid_order') }}" data-confirm-icon="rotate-ccw" data-confirm-variant="success">
+                                    @csrf
+                                    <x-ui.button type="submit" variant="secondary">{{ __('app.festival_restore_paid_order') }}</x-ui.button>
+                                </form>
+                            </div>
                         @endforeach
                     </div>
                 </section>

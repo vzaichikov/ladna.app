@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.189.0',
+                'date' => '2026-11-29',
+                'title' => 'Restore paid Festival ticket orders',
+                'items' => ['Restore a paid order awaiting organizer action. Seat and capacity checks prevent conflicts; a matching free replacement keeps its QR code and check-in.'],
+                'meta' => 'Festival ticket order restoration.',
+            ],
+            [
                 'version' => '0.188.3',
                 'date' => '2026-11-29',
                 'title' => 'Clearer live Festival information in Telegram',
@@ -1852,6 +1859,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.189.0',
+                'date' => '2026-11-29',
+                'title' => 'Відновлення оплачених замовлень квитків фестивалю',
+                'items' => ['Відновлюйте оплачені замовлення, що очікують дії організатора. Перевірки місць і місткості запобігають конфліктам; відповідний безкоштовний квиток-замінник зберігає QR-код та відмітку входу.'],
+                'meta' => 'Festival ticket order restoration.',
+            ],
             [
                 'version' => '0.188.3',
                 'date' => '2026-11-29',

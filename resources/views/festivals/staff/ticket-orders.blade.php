@@ -51,6 +51,12 @@
                         @if ($order->failure_reason)
                             <p class="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{{ $order->failure_reason }}</p>
                         @endif
+                        @if ($order->status === \App\Enums\FestivalTicketOrderStatus::PaidRequiresRefund)
+                            <form method="POST" action="{{ route('dashboard.accounts.festivals.ticket-orders.restore', [$account, $edition, $order]) }}" class="mt-4" data-confirm-action data-confirm-title="{{ __('app.festival_restore_paid_order') }}" data-confirm-body="{{ __('app.festival_restore_paid_order_copy') }}" data-confirm-accept="{{ __('app.festival_restore_paid_order') }}" data-confirm-icon="rotate-ccw" data-confirm-variant="success">
+                                @csrf
+                                <x-ui.button type="submit" variant="secondary">{{ __('app.festival_restore_paid_order') }}</x-ui.button>
+                            </form>
+                        @endif
                     </article>
                 @empty
                     <x-ui.empty-state icon="receipt">{{ __('app.festival_ticket_orders_empty') }}</x-ui.empty-state>
