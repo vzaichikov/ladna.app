@@ -9,6 +9,8 @@
         <header class="mt-8"><h1 class="text-3xl font-semibold sm:text-4xl">{{ __('app.festivals') }}</h1><p class="mt-2 text-slate-600">{{ __('app.festival_portal_welcome', ['name' => $portalUser->displayName()]) }}</p></header>
         @if(session('status'))<div class="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{{ session('status') }}</div>@endif
 
+        @include('festivals.portal._my-results', ['resultEntries' => $resultEntries])
+
         <section class="mt-7">
             <div class="grid gap-4 md:grid-cols-2">
                 @forelse($editions as $edition)

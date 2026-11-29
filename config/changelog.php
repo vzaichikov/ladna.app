@@ -20,6 +20,17 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.0',
+                'date' => '2026-11-29',
+                'title' => 'Public Festival winners and complete personal results',
+                'items' => [
+                    'Published Festival results now lead the public page with category podium winners and nomination recipients. Scores and judging feedback remain private.',
+                    'My results brings together every published performance in the participant cabinet, linking to full scores, criteria, judge comments, penalties and nominations.',
+                    'Personal results appear near the top of the page on mobile and use the available desktop width.',
+                ],
+                'meta' => 'Festival results visibility and participant feedback.',
+            ],
+            [
                 'version' => '0.195.0',
                 'date' => '2026-11-29',
                 'title' => 'Festival results publication and past studio events',
@@ -1947,6 +1958,17 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.0',
+                'date' => '2026-11-29',
+                'title' => 'Публічні призери фестивалю та повні особисті результати',
+                'items' => [
+                    'Після публікації на початку сторінки фестивалю показані призери категорій та отримувачі номінацій. Бали й коментарі суддів залишаються приватними.',
+                    'Розділ «Мої результати» збирає всі власні опубліковані виступи в кабінеті з переходом до повних оцінок, критеріїв, коментарів суддів, штрафів і номінацій.',
+                    'Особисті результати розміщені на початку сторінки на телефоні та використовують доступну ширину екрана на комп’ютері.',
+                ],
+                'meta' => 'Festival results visibility and participant feedback.',
+            ],
             [
                 'version' => '0.195.0',
                 'date' => '2026-11-29',

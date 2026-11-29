@@ -4,7 +4,7 @@
 
 @section('content')
 <main class="min-h-screen bg-canvas px-4 py-6 sm:px-5 sm:py-8">
-    <div class="mx-auto max-w-6xl">
+    <div class="mx-auto {{ $entry->result?->published_at ? 'w-full' : 'max-w-6xl' }}">
         @include('festivals.portal._nav')
         @php
             $categoryName = $entry->category->name;
@@ -34,6 +34,10 @@
         </header>
 
         @if (session('status'))<div class="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{{ session('status') }}</div>@endif
+
+        @if ($entry->result?->published_at)
+            @include('festivals.portal._result')
+        @endif
 
         @if ($entry->status === \App\Enums\FestivalEntryStatus::Withdrawn)
             <section class="mt-5 rounded-xl border border-amber-300 bg-amber-50 p-5 text-amber-950" data-festival-entry-recovery>
@@ -245,7 +249,9 @@
 
         <div class="mt-6 grid gap-6 lg:grid-cols-2">
             <section class="rounded-2xl border border-stone-200 bg-white p-6 shadow-crm"><h2 class="text-xl font-semibold">{{ __('app.festival_personal_schedule') }}</h2>@forelse($entry->scheduleSlots->whereNotNull('published_at') as $slot)<p class="mt-3">{{ $slot->starts_at->timezone($entry->edition->timezone)->format('d.m.Y H:i') }} · {{ $slot->stage->name }} · {{ __('app.festival_schedule_slot_type_'.$slot->type->value) }}</p>@empty<p class="mt-3 text-sm text-slate-500">{{ __('app.festival_schedule_pending') }}</p>@endforelse</section>
-            <section class="rounded-2xl border border-stone-200 bg-white p-6 shadow-crm"><h2 class="text-xl font-semibold">{{ __('app.festival_results') }}</h2>@if($entry->result?->published_at)<p class="mt-4 text-3xl font-semibold">#{{ $entry->result->rank }} · {{ $entry->result->total_score }}</p><div class="mt-4 space-y-3">@foreach($entry->scoreSheets as $sheet)<article class="rounded-xl bg-slate-50 p-4"><strong>{{ $sheet->assignment->display_name }}</strong><span class="float-right font-semibold">{{ $sheet->total_score }}</span>@foreach($sheet->scores as $score)<p class="mt-2 text-sm">{{ $score->criterion->name }}: {{ $score->score }}@if($score->comment)<span class="block text-slate-500">{{ $score->comment }}</span>@endif</p>@endforeach</article>@endforeach</div>@else<p class="mt-3 text-sm text-slate-500">{{ __('app.festival_results_pending') }}</p>@endif</section>
+            @unless ($entry->result?->published_at)
+                <section class="rounded-2xl border border-stone-200 bg-white p-6 shadow-crm"><h2 class="text-xl font-semibold">{{ __('app.festival_results') }}</h2><p class="mt-3 text-sm text-slate-500">{{ __('app.festival_results_pending') }}</p></section>
+            @endunless
         </div>
 
         @if (! in_array($entry->status, [\App\Enums\FestivalEntryStatus::Withdrawn, \App\Enums\FestivalEntryStatus::Rejected], true))

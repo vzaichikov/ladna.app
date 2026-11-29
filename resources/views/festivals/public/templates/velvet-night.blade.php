@@ -10,6 +10,8 @@
 @endphp
 
 <main id="festival-page-top" class="festival-velvet min-h-screen festival-page" tabindex="-1">
+    @include('festivals.public._results')
+
     <section class="velvet-hero">
         @if ($fallbackHero?->url())
             <picture class="velvet-hero-media">
@@ -166,35 +168,7 @@
             </section>
         @endif
 
-        @if ($edition->results->isNotEmpty())
-            <section class="velvet-panel">
-                <div class="velvet-panel-title">
-                    <h2>{{ __('app.festival_results') }}</h2>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="velvet-table min-w-full text-sm">
-                        <thead>
-                            <tr>
-                                <th class="px-3 py-3 text-left">#</th>
-                                <th class="px-3 py-3 text-left">{{ __('app.performance') }}</th>
-                                <th class="px-3 py-3 text-left">{{ __('app.festival_category') }}</th>
-                                <th class="px-3 py-3 text-right">{{ __('app.festival_score') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($edition->results->sortBy('rank') as $result)
-                                <tr>
-                                    <td class="px-3 py-4 font-semibold">{{ $result->rank }}</td>
-                                    <td class="px-3 py-4">{{ $result->entry->entry_name }}</td>
-                                    <td class="px-3 py-4">{{ $result->entry->category->name }}</td>
-                                    <td class="px-3 py-4 text-right">{{ $result->total_score }}</td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        @endif
+
 
         <x-festivals.sponsors :sponsors="$festivalSponsors" class="mt-10" />
 

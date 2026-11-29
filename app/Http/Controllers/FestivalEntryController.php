@@ -21,6 +21,7 @@ use App\Models\FestivalPortalUser;
 use App\Support\Festivals\FestivalChargePaymentGroups;
 use App\Support\Festivals\FestivalEntryStepCompletion;
 use App\Support\Festivals\FestivalEntryWorkflowState;
+use App\Support\Festivals\FestivalParticipantResult;
 use App\Support\Festivals\FestivalPaymentService;
 use App\Support\Festivals\FestivalRuleRegistry;
 use App\Support\Payments\PaymentGatewayRegistry;
@@ -81,8 +82,8 @@ class FestivalEntryController extends Controller
                 ->with('stage')
                 ->orderBy('starts_at'),
             'result',
-            'scoreSheets.assignment',
-            'scoreSheets.scores.criterion.section',
+            'penalties',
+            'participants.nominations' => fn ($query) => $query->where('festival_edition_id', $festivalEntry->festival_edition_id)->where('is_active', true),
         ]);
         $providers = app(PaymentGatewayRegistry::class)->availableSettingsFor($account);
         $workflowStates = $workflowState->forEntry($festivalEntry);
@@ -96,6 +97,7 @@ class FestivalEntryController extends Controller
 
         return view('festivals.portal.entry', compact('account', 'portalUser', 'festivalEntry', 'providers', 'workflowStates', 'selectedStep', 'postConfirmationRequirements', 'paymentGroups', 'teamHelpers') + [
             'entry' => $festivalEntry,
+            'resultJudges' => app(FestivalParticipantResult::class)->judges($festivalEntry),
             'canRestoreEntry' => app(RestoreFestivalEntry::class)->eligible($festivalEntry),
         ]);
     }

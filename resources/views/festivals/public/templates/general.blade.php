@@ -3,8 +3,10 @@
 @section('festivalContent')
 @php($cover = $edition->media->firstWhere('is_cover', true))
 <main class="min-h-screen festival-page">
-    <section class="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
+    <section class="mx-auto px-5 py-8 sm:px-8 sm:py-12 {{ $edition->has_published_results ? 'w-full' : 'max-w-6xl' }}">
         <x-ui.public-studio-header :account="$account" />
+
+        @include('festivals.public._results')
 
         <header class="mt-8 overflow-hidden rounded-3xl border festival-border festival-surface shadow-crm">
             @if ($cover?->url())
@@ -51,17 +53,7 @@
                     <div class="prose festival-prose mt-4 max-w-none">{!! $edition->rules_html !!}</div>
                 </article>
             @endif
-            @if ($edition->results->isNotEmpty())
-                <section class="rounded-2xl border festival-border festival-surface p-6 shadow-crm">
-                    <h2 class="text-2xl font-semibold">{{ __('app.festival_results') }}</h2>
-                    <div class="mt-4 overflow-x-auto">
-                        <table class="min-w-full text-sm">
-                            <thead><tr><th class="px-3 py-2 text-left">#</th><th class="px-3 py-2 text-left">{{ __('app.performance') }}</th><th class="px-3 py-2 text-left">{{ __('app.festival_category') }}</th><th class="px-3 py-2 text-right">{{ __('app.festival_score') }}</th></tr></thead>
-                            <tbody>@foreach ($edition->results->sortBy('rank') as $result)<tr class="border-t festival-border"><td class="px-3 py-3 font-semibold">{{ $result->rank }}</td><td class="px-3 py-3">{{ $result->entry->entry_name }}</td><td class="px-3 py-3">{{ $result->entry->category->name }}</td><td class="px-3 py-3 text-right">{{ $result->total_score }}</td></tr>@endforeach</tbody>
-                        </table>
-                    </div>
-                </section>
-            @endif
+
         </div>
 
         <x-festivals.sponsors :sponsors="$festivalSponsors" class="mt-10" />

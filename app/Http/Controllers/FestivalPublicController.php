@@ -50,9 +50,20 @@ class FestivalPublicController extends Controller
     ): View {
         $account = $this->account($request, $accountSlug);
         $edition = FestivalEdition::query()->whereBelongsTo($account)->published()->publiclyVisible()->where('slug', $editionSlug)
-            ->with(['series.telegramBotInstallation', 'sections' => fn ($query) => $query->where('visibility', 'public')->where('is_active', true), 'media' => fn ($query) => $query->where('is_active', true), 'admissionTypes' => fn ($query) => $query->availableForSale()->where('is_assigned_seating', false)->with('onlineStream'), 'results' => fn ($query) => $query->whereNotNull('published_at'), 'results.entry.category'])
-            ->withExists('publicProgramSlots as has_public_program')
+            ->with(['series.telegramBotInstallation', 'sections' => fn ($query) => $query->where('visibility', 'public')->where('is_active', true), 'media' => fn ($query) => $query->where('is_active', true), 'admissionTypes' => fn ($query) => $query->availableForSale()->where('is_assigned_seating', false)->with('onlineStream'), 'results' => fn ($query) => $query->whereNotNull('published_at')->whereBetween('rank', [1, 3])->select(['id', 'festival_edition_id', 'festival_entry_id', 'rank']), 'results.entry:id,festival_category_id,entry_name', 'results.entry.category:id,name,sort_order', 'results.entry.participants:id,first_name,last_name,patronymic'])
+            ->withExists(['publicProgramSlots as has_public_program', 'results as has_published_results' => fn ($query) => $query->whereNotNull('published_at')])
             ->firstOrFail();
+        $publicWinnerCategories = $edition->results->sortBy('rank')->groupBy('entry.festival_category_id')
+            ->sortBy(fn ($results) => $results->first()->entry->category->sort_order);
+        $publishedParticipant = fn ($query) => $query->where('festival_participants.account_id', $account->id)
+            ->whereHas('entries', fn ($query) => $query->where('festival_edition_id', $edition->id)
+                ->whereHas('result', fn ($query) => $query->whereNotNull('published_at')));
+        $publicNominations = $edition->nominations()->where('account_id', $account->id)->where('is_active', true)
+            ->whereHas('participants', $publishedParticipant)
+            ->with(['participants' => fn ($query) => $publishedParticipant($query)
+                ->select(['festival_participants.id', 'first_name', 'last_name', 'patronymic'])
+                ->orderBy('last_name')->orderBy('first_name')])
+            ->orderBy('sort_order')->orderBy('id')->get(['id', 'name']);
         $landingTemplateKey = $landingRegistry->effectiveTemplateKey($edition, $account);
         $landingPaletteKey = $landingRegistry->effectivePaletteKey($edition);
         $landingTemplate = $landingRegistry->template($landingTemplateKey);
@@ -132,6 +143,8 @@ class FestivalPublicController extends Controller
             'festivalTelegramBotUrl',
             'festivalFriendPurchase',
             'festivalCheckoutPrefill',
+            'publicWinnerCategories',
+            'publicNominations',
         ));
     }
 

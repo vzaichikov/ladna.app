@@ -46,7 +46,12 @@ class FestivalPortalController extends Controller
             ->orderBy('starts_at')
             ->get();
 
-        return view('festivals.portal.dashboard', compact('account', 'portalUser', 'editions'));
+        $resultEntries = $portalUser->entries()->where('account_id', $account->id)
+            ->whereHas('edition', fn ($query) => $query->publiclyVisible())
+            ->whereHas('result', fn ($query) => $query->whereNotNull('published_at'))
+            ->with(['result', 'edition', 'category'])->latest()->get();
+
+        return view('festivals.portal.dashboard', compact('account', 'portalUser', 'editions', 'resultEntries'));
     }
 
     public function entries(Request $request, string $accountSlug): View
@@ -55,6 +60,7 @@ class FestivalPortalController extends Controller
         $entries = $portalUser->entries()->whereHas('edition', fn ($query) => $query->publiclyVisible())->with([
             'edition.coverMedia',
             'category',
+            'result' => fn ($query) => $query->whereNotNull('published_at'),
             'steps.charges',
             'scheduleSlots' => fn ($query) => $query
                 ->whereNotNull('published_at')

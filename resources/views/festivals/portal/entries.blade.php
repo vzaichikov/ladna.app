@@ -9,6 +9,8 @@
         <header class="mt-8"><h1 class="text-3xl font-semibold sm:text-4xl">{{ __('app.festival_my_performances') }}</h1></header>
         @if(session('status'))<div class="mt-5 rounded-xl bg-emerald-50 p-4 text-sm text-emerald-900">{{ session('status') }}</div>@endif
 
+        @include('festivals.portal._my-results', ['resultEntries' => $entries->filter(fn ($entry) => $entry->result?->published_at)])
+
         <section class="mt-7">
             <div class="grid gap-4 lg:grid-cols-2">
                 @forelse($entries as $entry)
