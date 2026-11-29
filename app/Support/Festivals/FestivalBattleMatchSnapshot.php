@@ -18,6 +18,7 @@ class FestivalBattleMatchSnapshot
             'entryA:id,entry_name',
             'entryB:id,entry_name',
             'winner:id,entry_name',
+            'manualRound:id,number,is_final',
         ]);
 
         $assignmentIds = FestivalJudgeAssignment::query()
@@ -51,7 +52,7 @@ class FestivalBattleMatchSnapshot
             'id' => $match->id,
             'edition_label' => $match->edition->title,
             'category_label' => $match->category->name,
-            'round_number' => $match->round,
+            'round_number' => $match->manualRound?->number ?? $match->round,
             'position' => $match->position,
             'state' => $this->state($match, $audienceTotal, $isJudgeVoteComplete, $isTie),
             'performer_a' => $this->performer($match->entryA),

@@ -26,8 +26,8 @@ class RecordFestivalBattleJudgeVote
     ): FestivalBattleJudgeVote {
         return DB::transaction(function () use ($match, $assignment, $selectedEntryId, $actor): FestivalBattleJudgeVote {
             $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
-            $match = FestivalBattleMatch::query()->with(['category', 'edition'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
-            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $match->id
+            $match = FestivalBattleMatch::query()->with(['category', 'edition', 'manualRound'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
+            if (! $match->isOpenForScoring($edition)
                 && $match->status !== FestivalBattleMatchStatus::Completed) {
                 throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
             }

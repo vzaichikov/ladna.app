@@ -38,9 +38,9 @@ class FestivalParticipant extends Model
         return collect([$this->last_name, $this->first_name, $this->patronymic])->filter()->join(' ');
     }
 
-    public function ageOn(CarbonInterface $date): int
+    public function ageOn(CarbonInterface $date): ?int
     {
-        return (int) $this->date_of_birth->diffInYears($date);
+        return $this->date_of_birth === null ? null : (int) $this->date_of_birth->diffInYears($date);
     }
 
     public function scopeActive(Builder $query): Builder

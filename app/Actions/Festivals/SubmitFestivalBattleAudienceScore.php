@@ -35,11 +35,11 @@ class SubmitFestivalBattleAudienceScore
         $outcome = DB::transaction(function () use ($match, $audienceScoreA, $audienceScoreB, $actor, $measurement): array {
             $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
             $lockedMatch = FestivalBattleMatch::query()
-                ->with(['category', 'edition'])
+                ->with(['category', 'edition', 'manualRound'])
                 ->whereKey($match->id)
                 ->lockForUpdate()
                 ->firstOrFail();
-            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $lockedMatch->id
+            if (! $lockedMatch->isOpenForScoring($edition)
                 && $lockedMatch->status !== FestivalBattleMatchStatus::Completed) {
                 throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
             }

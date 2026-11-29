@@ -113,7 +113,7 @@
                                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-800" aria-hidden="true">{{ mb_strtoupper(mb_substr((string) $helper->first_name, 0, 1).mb_substr((string) $helper->last_name, 0, 1)) }}</span>
                                 @endif
                                 <input type="checkbox" name="value[helper_ids][]" value="{{ $helper->id }}" class="crm-checkbox" data-festival-helper-choice @checked(in_array($helper->id, $selectedHelperIds, true))>
-                                <span class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ $helper->displayName() }}</strong><span class="text-xs text-slate-500">{{ $helper->date_of_birth->format('d.m.Y') }}</span></span>
+                                <span class="min-w-0"><strong class="block truncate text-sm text-slate-900">{{ $helper->displayName() }}</strong><span class="text-xs text-slate-500">{{ $helper->date_of_birth?->format('d.m.Y') ?? '—' }}</span></span>
                             </label>
                         @endforeach
                     </div>

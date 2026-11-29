@@ -5,7 +5,8 @@ function formState(form) {
 }
 
 function listState(root) {
-    return [root.dataset.manualControl, ...[...root.querySelectorAll('[data-battle-vote-form]')].map(formState)].join('|');
+    return [root.dataset.manualControl, ...[...root.querySelectorAll('[data-battle-vote-form]')]
+        .map(form => [formState(form), form.dataset.roundNumber, form.dataset.roundFinal].join(':'))].join('|');
 }
 
 function initBattleVoting(root) {

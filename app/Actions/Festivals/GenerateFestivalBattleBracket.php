@@ -30,6 +30,9 @@ class GenerateFestivalBattleBracket
                 ->where('account_id', $edition->account_id)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($edition->manual_battle_control) {
+                throw ValidationException::withMessages(['manual' => __('app.festival_battle_automatic_required')]);
+            }
             $category = FestivalCategory::query()
                 ->whereKey($category->id)
                 ->where('account_id', $edition->account_id)
@@ -44,6 +47,7 @@ class GenerateFestivalBattleBracket
 
             $existingMatches = FestivalBattleMatch::query()
                 ->where('festival_category_id', $category->id)
+                ->whereNull('festival_battle_round_id')
                 ->lockForUpdate()
                 ->get();
 
@@ -123,6 +127,7 @@ class GenerateFestivalBattleBracket
 
             return FestivalBattleMatch::query()
                 ->where('festival_category_id', $category->id)
+                ->whereNull('festival_battle_round_id')
                 ->with(['entryA', 'entryB', 'winner'])
                 ->orderBy('round')
                 ->orderBy('position')

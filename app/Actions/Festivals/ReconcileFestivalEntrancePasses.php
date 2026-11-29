@@ -41,7 +41,7 @@ class ReconcileFestivalEntrancePasses
     }
 
     /** @return array{created: int, reactivated: int, disabled: int} */
-    public function reconcileEdition(FestivalEdition $edition, ?FestivalPortalUser $portalUser = null): array
+    public function reconcileEdition(FestivalEdition $edition, ?FestivalPortalUser $portalUser = null, bool $notify = true): array
     {
         abort_unless($portalUser === null || $portalUser->account_id === $edition->account_id, 404);
 
@@ -117,7 +117,7 @@ class ReconcileFestivalEntrancePasses
             return compact('created', 'reactivated', 'disabled', 'createdOrReactivated');
         }, 3);
 
-        $result['createdOrReactivated']
+        ($notify ? $result['createdOrReactivated'] : collect())
             ->groupBy('festival_portal_user_id')
             ->each(function ($participants) use ($edition): void {
                 /** @var FestivalParticipant $participant */

@@ -370,6 +370,9 @@ class HelpPagesTest extends TestCase
                 'попереднього перегляду',
                 'точної нічиєї',
                 'всі чотири голоси активних суддів',
+                'повністю ручному режимі',
+                'швидким додаванням за імʼям',
+                'Уже завершений батл, його склад і результат змінити не можна',
                 'assets/help/screenshots/festival-judging-criteria.png',
             ],
             'festival-tickets-entrance' => [
@@ -388,7 +391,7 @@ class HelpPagesTest extends TestCase
                 'H.264 CBR 6000 Кбіт/с',
                 'вкладку Превʼю',
                 'натисніть Почати',
-                'до трьох одночасно активних публічних IP-адрес',
+                'до п’яти одночасно активних публічних IP-адрес',
                 'assets/help/screenshots/festival-online-stream.png',
             ],
             'festival-communication-history' => [

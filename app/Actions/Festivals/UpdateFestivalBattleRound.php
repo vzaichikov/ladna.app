@@ -32,12 +32,13 @@ class UpdateFestivalBattleRound
             abort_unless($category->competition_format === FestivalCompetitionFormat::Knockout, 404);
             $matches = FestivalBattleMatch::query()->where('account_id', $edition->account_id)
                 ->where('festival_edition_id', $edition->id)->where('festival_category_id', $category->id)
+                ->whereNull('festival_battle_round_id')
                 ->orderBy('id')->lockForUpdate()->get();
             $votedMatchIds = FestivalBattleJudgeVote::query()->whereIn('festival_battle_match_id', $matches->modelKeys())
                 ->lockForUpdate()->pluck('festival_battle_match_id')->unique();
             $currentRound = $matches->where('status', '!=', FestivalBattleMatchStatus::Completed)->min('round');
 
-            if (! $edition->manual_battle_control || $round !== $currentRound) {
+            if ($edition->manual_battle_control || $round !== $currentRound) {
                 $this->locked();
             }
 

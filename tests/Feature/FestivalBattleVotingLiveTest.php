@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Account;
 use App\Models\FestivalBattleMatch;
+use App\Models\FestivalBattleRound;
 use App\Models\FestivalCategory;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
@@ -57,6 +58,13 @@ class FestivalBattleVotingLiveTest extends TestCase
 
         $this->actingAs($judge, 'festival')->get($url)->assertOk()
             ->assertSee('Assigned dancer')->assertDontSee('Other category dancer')->assertDontSee('<html', false);
+        $this->put(route('festival.portal.battle-votes.update', [$account->slug, $edition->slug, $match]), ['selected_entry_id' => $match->entry_a_id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('festival_battle_judge_votes', [
+            'festival_battle_match_id' => $match->id,
+            'festival_judge_assignment_id' => $assignment->id,
+            'selected_entry_id' => $match->entry_a_id,
+        ]);
         $edition->update(['active_battle_match_id' => $other->id]);
         $this->get($url)->assertOk()->assertDontSee('data-battle-vote-form', false)->assertDontSee('Other category dancer');
         $assignment->update(['is_active' => false]);
@@ -66,13 +74,31 @@ class FestivalBattleVotingLiveTest extends TestCase
     public function test_automatic_mode_keeps_all_ready_matches_and_full_page_refresh_target(): void
     {
         [$account, $edition, $category, $judge] = $this->festival();
-        $this->match($category, 1, 'First dancer');
-        $this->match($category, 2, 'Second dancer');
+        $this->match($category, 1, 'First dancer', false);
+        $this->match($category, 2, 'Second dancer', false);
+        $this->match($category, 1, 'Hidden manual dancer');
         $url = route('dashboard.accounts.festivals.judging.battle-votes.index', [$account, $edition]);
 
         $this->actingAs($judge)->get($url)->assertOk()
             ->assertSee('First dancer')->assertSee('Second dancer')
+            ->assertDontSee('Hidden manual dancer')
             ->assertSee('data-refresh-url=', false)->assertSee('fragment=1', false);
+    }
+
+    public function test_judges_see_the_final_label_and_cannot_vote_after_the_round_closes(): void
+    {
+        [$account, $edition, $category, $judge] = $this->festival();
+        $match = $this->match($category, 1, 'Final dancer');
+        $match->manualRound->update(['is_final' => true]);
+        $edition->update(['manual_battle_control' => true, 'active_battle_match_id' => $match->id]);
+        $url = route('dashboard.accounts.festivals.judging.battle-votes.index', [$account, $edition, 'fragment' => 1]);
+        $this->actingAs($judge)->get($url)->assertOk()->assertSee(__('app.festival_battle_final'))->assertSee('Final dancer');
+        $this->put(route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]), ['selected_entry_id' => $match->entry_a_id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $match->manualRound->update(['closed_at' => now()]);
+        $this->get($url)->assertOk()->assertDontSee('data-battle-vote-form', false);
+        $this->put(route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]), ['selected_entry_id' => $match->entry_a_id])
+            ->assertSessionHasErrors('match');
     }
 
     /** @return array{Account, FestivalEdition, FestivalCategory, User, FestivalJudgeAssignment} */
@@ -90,7 +116,7 @@ class FestivalBattleVotingLiveTest extends TestCase
         return [$account, $edition, $category, $judge, $assignment];
     }
 
-    private function match(FestivalCategory $category, int $position, string $label): FestivalBattleMatch
+    private function match(FestivalCategory $category, int $position, string $label, bool $manual = true): FestivalBattleMatch
     {
         $entries = collect([' A', ' B'])->map(fn (string $suffix): FestivalEntry => FestivalEntry::factory()->create([
             'account_id' => $category->account_id,
@@ -100,10 +126,18 @@ class FestivalBattleVotingLiveTest extends TestCase
             'status' => 'accepted',
         ]));
 
+        $round = $manual ? (FestivalBattleRound::query()->where('festival_category_id', $category->id)->first()
+            ?? FestivalBattleRound::factory()->create([
+                'account_id' => $category->account_id,
+                'festival_edition_id' => $category->festival_edition_id,
+                'festival_category_id' => $category->id,
+            ])) : null;
+
         return FestivalBattleMatch::query()->create([
             'account_id' => $category->account_id,
             'festival_edition_id' => $category->festival_edition_id,
             'festival_category_id' => $category->id,
+            'festival_battle_round_id' => $round?->id,
             'round' => 1,
             'position' => $position,
             'entry_a_id' => $entries[0]->id,

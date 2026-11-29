@@ -28,8 +28,8 @@ class FinalizeFestivalBattleMatch
     ): FestivalBattleMatch {
         return DB::transaction(function () use ($match, $audienceVotesA, $audienceVotesB, $actor, $tieWinnerEntryId, $tieBreakReason): FestivalBattleMatch {
             $edition = FestivalEdition::query()->whereKey($match->festival_edition_id)->lockForUpdate()->firstOrFail();
-            $match = FestivalBattleMatch::query()->with(['category', 'edition'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
-            if ($edition->manual_battle_control && $edition->active_battle_match_id !== $match->id
+            $match = FestivalBattleMatch::query()->with(['category', 'edition', 'manualRound'])->whereKey($match->id)->lockForUpdate()->firstOrFail();
+            if (! $match->isOpenForScoring($edition)
                 && $match->status !== FestivalBattleMatchStatus::Completed) {
                 throw ValidationException::withMessages(['match' => __('app.festival_battle_not_current')]);
             }
@@ -142,12 +142,13 @@ class FinalizeFestivalBattleMatch
 
     private function advanceWinner(FestivalBattleMatch $match, int $winnerEntryId): void
     {
-        if ($match->next_match_id === null || $match->next_position === null) {
+        if ($match->festival_battle_round_id !== null || $match->next_match_id === null || $match->next_position === null) {
             return;
         }
 
         $nextMatch = FestivalBattleMatch::query()
             ->whereKey($match->next_match_id)
+            ->whereNull('festival_battle_round_id')
             ->where('account_id', $match->account_id)
             ->where('festival_edition_id', $match->festival_edition_id)
             ->where('festival_category_id', $match->festival_category_id)

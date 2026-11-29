@@ -53,6 +53,8 @@ class RestoreFestivalEntryByOrganizer
             $entry->setRelation('category', $category);
             $entry->setRelation('participants', $entry->participants()->lockForUpdate()->get());
             $entry->setRelation('steps', $entry->steps()->with('workflowStep')->orderBy('id')->lockForUpdate()->get());
+            $quickBattleEntry = $entry->activityLogs()->where('action', 'entry.created')
+                ->where('payload->source', 'battle_quick_add')->exists();
 
             if (! $entry->account->enable_festivals || $entry->account->status !== AccountStatus::Active
                 || $entry->account->isReadOnlyDemo() || ! $category->is_active
@@ -65,11 +67,11 @@ class RestoreFestivalEntryByOrganizer
                     || $participant->festival_portal_user_id !== $entry->festival_portal_user_id
                     || $participant->pivot->account_id !== $entry->account_id
                     || $participant->member_type !== FestivalTeamMemberType::Performer
-                    || $participant->archived_at !== null || $participant->date_of_birth === null)) {
+                    || $participant->archived_at !== null || (! $quickBattleEntry && $participant->date_of_birth === null))) {
                 throw ValidationException::withMessages(['festival_application' => __('app.festival_organizer_restore_unavailable')]);
             }
 
-            $this->rules->validateEntry($entry->edition, $category, $entry->participants, false, $entry->submitted_at ?? now(), (bool) $entry->submitted_at);
+            $this->rules->validateEntry($entry->edition, $category, $entry->participants, false, $entry->submitted_at ?? now(), ! $quickBattleEntry && (bool) $entry->submitted_at);
             $status = $this->restoredStatus($entry);
             if ($status !== FestivalEntryStatus::Draft) {
                 $this->participantLimits->assertAvailable($entry, $purchase);
@@ -89,7 +91,7 @@ class RestoreFestivalEntryByOrganizer
                 'reason' => trim($reason),
             ]);
 
-            $this->entrancePasses->reconcileEdition($entry->edition, $entry->portalUser);
+            $this->entrancePasses->reconcileEdition($entry->edition, $entry->portalUser, notify: ! $quickBattleEntry);
 
             return $entry;
         }, 3);

@@ -81,8 +81,16 @@ class FestivalBattleVoteController extends Controller
             ->where('festival_edition_id', $edition->id)
             ->whereIn('festival_category_id', $categoryIds)
             ->where('status', FestivalBattleMatchStatus::Ready->value)
-            ->when($edition->manual_battle_control, fn ($query) => $query->whereKey($edition->active_battle_match_id ?? 0))
-            ->with(['category', 'entryA', 'entryB'])
+            ->whereNotNull('entry_a_id')
+            ->whereNotNull('entry_b_id')
+            ->when($edition->manual_battle_control,
+                fn ($query) => $query->whereKey($edition->active_battle_match_id ?? 0)
+                    ->whereHas('manualRound', fn ($round) => $round->whereNull('closed_at')
+                        ->whereColumn('account_id', 'festival_battle_matches.account_id')
+                        ->whereColumn('festival_edition_id', 'festival_battle_matches.festival_edition_id')
+                        ->whereColumn('festival_category_id', 'festival_battle_matches.festival_category_id')),
+                fn ($query) => $query->whereNull('festival_battle_round_id'))
+            ->with(['category', 'entryA', 'entryB', 'manualRound'])
             ->orderBy('round')
             ->orderBy('position')
             ->get();

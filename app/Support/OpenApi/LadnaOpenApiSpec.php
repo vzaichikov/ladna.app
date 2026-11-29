@@ -1042,7 +1042,7 @@ class LadnaOpenApiSpec
             'get' => [
                 'tags' => ['Festival battles'],
                 'summary' => 'Lists ready knockout matches from published Festival editions or editions in progress, including private rehearsals.',
-                'description' => 'Requires an account API token with festival_battles:operate. The token supplies the account scope, including private Festival editions. Private editions remain hidden from public pages. In manual control only the match called by the organizer is listed; between matches the list is empty. Only safe aggregate competition fields are returned; applicant contacts, credentials, judge identities, and individual judge votes are never exposed.',
+                'description' => 'Requires an account API token with festival_battles:operate. The token supplies the account scope, including private Festival editions. Private editions remain hidden from public pages. Automatic mode lists ready automatic-bracket matches. Fully manual mode lists only the active pair in an open organizer-created round; between pairs the list is empty. The organizer chooses participants and closes rounds, with no automatic winner advancement. Only safe aggregate competition fields are returned; applicant contacts, credentials, judge identities, and individual judge votes are never exposed.',
                 'security' => [['AccountBearerToken' => []]],
                 'responses' => [
                     '200' => $this->festivalBattleResponse(true),
@@ -1064,7 +1064,7 @@ class LadnaOpenApiSpec
             'get' => [
                 'tags' => ['Festival battles'],
                 'summary' => 'Returns the current aggregate state of one ready or completed Festival battle.',
-                'description' => 'An authorized account API token can access matches from its own private Festival editions. Public visibility is unchanged; matches belonging to another account return 404. In manual control, only the active ready match is accessible; completed matches remain readable.',
+                'description' => 'An authorized account API token can access matches from its own private Festival editions. Public visibility is unchanged; matches belonging to another account return 404. In fully manual mode, only the active ready match in an open round is accessible; completed matches remain readable across mode changes. Replacing an unfinished pair creates a new match ID; the replaced or cancelled ID returns 404. Reload the match list after the organizer calls a pair.',
                 'security' => [['AccountBearerToken' => []]],
                 'parameters' => [$this->festivalBattleMatchParameter()],
                 'responses' => [

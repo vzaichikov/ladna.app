@@ -34,6 +34,9 @@ class FestivalRuleRegistry
 
         $ageReference ??= now();
         foreach ($participants as $participant) {
+            if ($participant->date_of_birth === null) {
+                throw ValidationException::withMessages(['participant_ids' => __('app.festival_participant_age_invalid')]);
+            }
             $age = $participant->date_of_birth->diffInYears($ageReference);
             if (($category->min_age !== null && $age < $category->min_age) || ($category->max_age !== null && $age > $category->max_age)) {
                 throw ValidationException::withMessages(['participant_ids' => __('app.festival_participant_age_invalid')]);

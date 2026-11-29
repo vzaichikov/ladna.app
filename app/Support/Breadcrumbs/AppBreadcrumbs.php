@@ -738,6 +738,20 @@ final class AppBreadcrumbs
             return [...$base, $this->item(__('app.festival_battles'))];
         }
 
+        $manualBattlePages = [
+            'dashboard.accounts.festivals.judging.battles.manual.rounds.create' => 'app.festival_battle_start_round',
+            'dashboard.accounts.festivals.judging.battles.manual.rounds.edit' => 'app.festival_battle_edit_round',
+            'dashboard.accounts.festivals.judging.battles.manual.matches.create' => 'app.festival_battle_choose_pair',
+            'dashboard.accounts.festivals.judging.battles.manual.matches.edit' => 'app.festival_battle_edit_pair',
+        ];
+        if (isset($manualBattlePages[$routeName])) {
+            return [
+                ...$base,
+                $this->item(__('app.festival_battles'), route('dashboard.accounts.festivals.judging.battles.index', [$account, $edition])),
+                $this->item(__($manualBattlePages[$routeName])),
+            ];
+        }
+
         if (in_array($routeName, ['dashboard.accounts.festivals.judging.battles.edit', 'dashboard.accounts.festivals.judging.battles.rounds.edit'], true)) {
             $category = $this->modelParameter($request, 'festivalCategory');
 

@@ -48,7 +48,7 @@
                             @endif
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-slate-950">{{ $participant->displayName() }}</p>
-                                <p class="mt-1 text-sm text-slate-500">{{ $participant->date_of_birth->format('d.m.Y') }}@if($participant->is_profile_owner) · {{ __('app.festival_participant_profile') }}@endif</p>
+                                <p class="mt-1 text-sm text-slate-500">{{ $participant->date_of_birth?->format('d.m.Y') ?? '—' }}@if($participant->is_profile_owner) · {{ __('app.festival_participant_profile') }}@endif</p>
                             </div>
                         </div>
                         <div class="text-sm text-slate-500">

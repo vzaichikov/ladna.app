@@ -13,6 +13,7 @@ use App\Models\AccountApiToken;
 use App\Models\FestivalBattleMatch;
 use App\Support\Festivals\FestivalBattleMatchSnapshot;
 use App\Support\Festivals\FestivalSaasAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,8 +31,8 @@ class FestivalBattleMatchController extends Controller
             ->whereHas('edition', fn ($query) => $query->whereIn('status', [
                 FestivalEditionStatus::Published->value,
                 FestivalEditionStatus::InProgress->value,
-            ])->where(fn ($control) => $control->where('manual_battle_control', false)
-                ->orWhereColumn('active_battle_match_id', 'festival_battle_matches.id')))
+            ]))
+            ->where(fn (Builder $query): Builder => $this->availableMatches($query))
             ->with($this->relations())
             ->join('festival_editions', 'festival_editions.id', '=', 'festival_battle_matches.festival_edition_id')
             ->orderByDesc('festival_editions.starts_at')
@@ -111,10 +112,24 @@ class FestivalBattleMatchController extends Controller
             ->where('account_id', $account->id)
             ->whereIn('status', [FestivalBattleMatchStatus::Ready->value, FestivalBattleMatchStatus::Completed->value])
             ->where(fn ($query) => $query->where('status', FestivalBattleMatchStatus::Completed->value)
-                ->orWhereHas('edition', fn ($edition) => $edition->where('manual_battle_control', false)
-                    ->orWhereColumn('active_battle_match_id', 'festival_battle_matches.id')))
+                ->orWhere(fn (Builder $available): Builder => $this->availableMatches($available)))
             ->with($this->relations())
             ->findOrFail($matchId);
+    }
+
+    private function availableMatches(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $automatic): Builder => $automatic
+            ->whereNull('festival_battle_matches.festival_battle_round_id')
+            ->whereHas('edition', fn (Builder $edition): Builder => $edition->where('manual_battle_control', false)))
+            ->orWhere(fn (Builder $manual): Builder => $manual
+                ->whereNotNull('festival_battle_matches.festival_battle_round_id')
+                ->whereHas('edition', fn (Builder $edition): Builder => $edition->where('manual_battle_control', true)
+                    ->whereColumn('active_battle_match_id', 'festival_battle_matches.id'))
+                ->whereHas('manualRound', fn (Builder $round): Builder => $round->whereNull('closed_at')
+                    ->whereColumn('account_id', 'festival_battle_matches.account_id')
+                    ->whereColumn('festival_edition_id', 'festival_battle_matches.festival_edition_id')
+                    ->whereColumn('festival_category_id', 'festival_battle_matches.festival_category_id')));
     }
 
     /** @return array<int, string> */
@@ -126,6 +141,7 @@ class FestivalBattleMatchController extends Controller
             'entryA:id,entry_name',
             'entryB:id,entry_name',
             'winner:id,entry_name',
+            'manualRound:id,number,is_final',
         ];
     }
 

@@ -13,6 +13,6 @@
     @include('festivals.portal.team._avatar', ['participant' => $participant, 'account' => $account, 'class' => 'h-11 w-11'])
     <span class="min-w-0">
         <span class="block truncate font-semibold text-slate-900">{{ $participant->displayName() }}</span>
-        <span class="block text-xs text-slate-500">{{ $participant->date_of_birth->format('d.m.Y') }}</span>
+        <span class="block text-xs text-slate-500">{{ $participant->date_of_birth?->format('d.m.Y') ?? '—' }}</span>
     </span>
 </label>

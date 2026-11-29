@@ -5,16 +5,23 @@ namespace App\Http\Controllers;
 use App\Actions\Festivals\ControlFestivalBattles;
 use App\Actions\Festivals\FinalizeFestivalBattleMatch;
 use App\Actions\Festivals\GenerateFestivalBattleBracket;
+use App\Actions\Festivals\ManageManualFestivalBattles;
+use App\Actions\Festivals\QuickAddFestivalBattleParticipant;
 use App\Actions\Festivals\UpdateFestivalBattleRound;
 use App\Enums\FestivalBattleMatchStatus;
 use App\Enums\FestivalCompetitionFormat;
+use App\Enums\FestivalEntryStatus;
 use App\Http\Requests\ControlFestivalBattlesRequest;
 use App\Http\Requests\FinalizeFestivalBattleMatchRequest;
 use App\Http\Requests\GenerateFestivalBattleBracketRequest;
 use App\Http\Requests\SaveFestivalBattleBracketRequest;
+use App\Http\Requests\SaveManualFestivalBattleMatchRequest;
+use App\Http\Requests\SaveManualFestivalBattleRoundRequest;
+use App\Http\Requests\StoreFestivalBattleParticipantRequest;
 use App\Http\Requests\UpdateFestivalBattleRoundRequest;
 use App\Models\Account;
 use App\Models\FestivalBattleMatch;
+use App\Models\FestivalBattleRound;
 use App\Models\FestivalCategory;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEntry;
@@ -23,6 +30,7 @@ use App\Support\Festivals\FestivalWorkspaceAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class FestivalBattleController extends Controller
@@ -40,6 +48,7 @@ class FestivalBattleController extends Controller
             ->where('account_id', $account->id)
             ->where('festival_edition_id', $festivalEdition->id)
             ->whereIn('festival_category_id', $categories->modelKeys())
+            ->whereNull('festival_battle_round_id')
             ->with(['entryA', 'entryB', 'winner'])
             ->withCount('votes')
             ->orderBy('round')
@@ -61,6 +70,11 @@ class FestivalBattleController extends Controller
             'edition' => $festivalEdition,
             'categories' => $categories,
             'matchesByCategory' => $matches,
+            'manualRoundsByCategory' => FestivalBattleRound::query()->where('account_id', $account->id)
+                ->where('festival_edition_id', $festivalEdition->id)
+                ->whereIn('festival_category_id', $categories->modelKeys())
+                ->with(['matches' => fn ($query) => $query->with(['entryA', 'entryB', 'winner'])->withCount('votes')->orderBy('position')])
+                ->orderByDesc('number')->get()->groupBy('festival_category_id'),
             'lockedCategories' => $matches->map(fn (Collection $matches): bool => $this->bracketLocked($matches) || $matches->contains('id', $festivalEdition->active_battle_match_id)),
             'currentRounds' => $matches->map(fn (Collection $matches): ?int => $matches->where('status', '!=', FestivalBattleMatchStatus::Completed)->min('round')),
             'judgeCounts' => $judgeCounts,
@@ -72,6 +86,7 @@ class FestivalBattleController extends Controller
     {
         $permissions = $this->managerPermissions($request, $account, $festivalEdition);
         $this->assertCategory($account, $festivalEdition, $festivalCategory);
+        abort_if($festivalEdition->manual_battle_control, 404);
         abort_unless($festivalCategory->is_active && $festivalCategory->competition_format === FestivalCompetitionFormat::Knockout, 404);
         $entries = FestivalEntry::query()
             ->where('account_id', $account->id)
@@ -82,6 +97,7 @@ class FestivalBattleController extends Controller
             ->get(['id', 'entry_name', 'code']);
         $matches = FestivalBattleMatch::query()->where('account_id', $account->id)
             ->where('festival_edition_id', $festivalEdition->id)->where('festival_category_id', $festivalCategory->id)
+            ->whereNull('festival_battle_round_id')
             ->withCount('votes')->orderBy('round')->orderBy('position')->get();
         $bracketSize = 2;
         while ($bracketSize < $entries->count()) {
@@ -124,16 +140,158 @@ class FestivalBattleController extends Controller
         return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_control_saved'));
     }
 
+    public function createManualRound(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalCategory $festivalCategory): View
+    {
+        $permissions = $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertCategory($account, $festivalEdition, $festivalCategory);
+        abort_unless($festivalEdition->manual_battle_control && $festivalCategory->is_active && $festivalCategory->competition_format === FestivalCompetitionFormat::Knockout, 404);
+
+        return view('festivals.staff.judging.manual-battle-round', [
+            'account' => $account, 'edition' => $festivalEdition, 'category' => $festivalCategory,
+            'battleRound' => null, 'workspacePermissions' => $permissions,
+        ]);
+    }
+
+    public function storeManualRound(SaveManualFestivalBattleRoundRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalCategory $festivalCategory, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertCategory($account, $festivalEdition, $festivalCategory);
+        $round = $manual->startRound($festivalEdition, $festivalCategory, $request->user(), $request->boolean('is_final'));
+
+        return to_route('dashboard.accounts.festivals.judging.battles.manual.matches.create', [$account, $festivalEdition, $round])
+            ->with('status', __('app.festival_battle_round_started'));
+    }
+
+    public function editManualRound(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound): View
+    {
+        $permissions = $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+
+        return view('festivals.staff.judging.manual-battle-round', [
+            'account' => $account, 'edition' => $festivalEdition, 'category' => $festivalBattleRound->category,
+            'battleRound' => $festivalBattleRound, 'workspacePermissions' => $permissions,
+        ]);
+    }
+
+    public function updateManualRound(SaveManualFestivalBattleRoundRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+        $manual->updateRound($festivalEdition, $festivalBattleRound, $request->user(), $request->boolean('is_final'));
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_control_saved'));
+    }
+
+    public function closeManualRound(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+        $manual->closeRound($festivalEdition, $festivalBattleRound, $request->user());
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_round_closed'));
+    }
+
+    public function createManualMatch(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound): View
+    {
+        $permissions = $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+        abort_if($festivalBattleRound->closed_at !== null, 409, __('app.festival_battle_manual_round_closed'));
+
+        return $this->manualMatchForm($account, $festivalEdition, $festivalBattleRound, $permissions);
+    }
+
+    public function storeManualMatch(SaveManualFestivalBattleMatchRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleRound $festivalBattleRound, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleRound);
+        $manual->saveMatch($festivalEdition, $festivalBattleRound, $request->user(), $request->integer('entry_a_id'), $request->integer('entry_b_id'));
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_called'));
+    }
+
+    public function editManualMatch(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleMatch $festivalBattleMatch): View
+    {
+        $permissions = $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertMatch($account, $festivalEdition, $festivalBattleMatch);
+        abort_unless($festivalBattleMatch->festival_battle_round_id, 404);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleMatch->manualRound);
+        abort_if($festivalBattleMatch->status === FestivalBattleMatchStatus::Completed, 409, __('app.festival_battle_completed_immutable'));
+
+        return $this->manualMatchForm($account, $festivalEdition, $festivalBattleMatch->manualRound, $permissions, $festivalBattleMatch);
+    }
+
+    public function updateManualMatch(SaveManualFestivalBattleMatchRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleMatch $festivalBattleMatch, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertMatch($account, $festivalEdition, $festivalBattleMatch);
+        abort_unless($festivalBattleMatch->festival_battle_round_id, 404);
+        $this->assertManualRound($account, $festivalEdition, $festivalBattleMatch->manualRound);
+        $manual->saveMatch($festivalEdition, $festivalBattleMatch->manualRound, $request->user(), $request->integer('entry_a_id'), $request->integer('entry_b_id'), $festivalBattleMatch);
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_called'));
+    }
+
+    public function removeManualMatch(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalBattleMatch $festivalBattleMatch, ManageManualFestivalBattles $manual): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertMatch($account, $festivalEdition, $festivalBattleMatch);
+        $manual->removeMatch($festivalEdition, $festivalBattleMatch, $request->user());
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_cancelled'));
+    }
+
+    public function quickAddEntry(StoreFestivalBattleParticipantRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalCategory $festivalCategory, QuickAddFestivalBattleParticipant $add): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $this->assertCategory($account, $festivalEdition, $festivalCategory);
+        $round = DB::transaction(function () use ($request, $account, $festivalEdition, $festivalCategory, $add): ?FestivalBattleRound {
+            $edition = FestivalEdition::query()->whereKey($festivalEdition->id)->lockForUpdate()->firstOrFail();
+            $round = $request->filled('round_id') ? FestivalBattleRound::query()
+                ->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
+                ->where('festival_category_id', $festivalCategory->id)->lockForUpdate()->findOrFail($request->integer('round_id')) : null;
+            if ($round) {
+                $this->assertManualRound($account, $edition, $round);
+                abort_if($round->closed_at !== null, 409, __('app.festival_battle_manual_round_closed'));
+            }
+            $add->execute($edition, $festivalCategory, $request->user(), $request->validated('name'));
+
+            return $round;
+        });
+
+        return ($round
+            ? to_route('dashboard.accounts.festivals.judging.battles.manual.matches.create', [$account, $festivalEdition, $round])
+            : to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition]))
+            ->with('status', __('app.festival_battle_quick_added'));
+    }
+
+    /** @param array<string, bool> $permissions */
+    private function manualMatchForm(Account $account, FestivalEdition $edition, FestivalBattleRound $round, array $permissions, ?FestivalBattleMatch $match = null): View
+    {
+        return view('festivals.staff.judging.manual-battle-match', [
+            'account' => $account, 'edition' => $edition, 'battleRound' => $round, 'category' => $round->category, 'match' => $match,
+            'entries' => FestivalEntry::query()->where('account_id', $account->id)->where('festival_edition_id', $edition->id)
+                ->where('festival_category_id', $round->festival_category_id)->where('status', FestivalEntryStatus::Accepted)
+                ->orderBy('entry_name')->orderBy('id')->get(['id', 'entry_name', 'code']),
+            'workspacePermissions' => $permissions,
+        ]);
+    }
+
+    private function assertManualRound(Account $account, FestivalEdition $edition, FestivalBattleRound $round): void
+    {
+        abort_unless($edition->manual_battle_control && $round->account_id === $account->id && $round->festival_edition_id === $edition->id, 404);
+    }
+
     public function editRound(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalCategory $festivalCategory, int $round): View
     {
         $permissions = $this->managerPermissions($request, $account, $festivalEdition);
         $this->assertCategory($account, $festivalEdition, $festivalCategory);
+        abort_if($festivalEdition->manual_battle_control, 404);
         abort_unless($festivalCategory->is_active && $festivalCategory->competition_format === FestivalCompetitionFormat::Knockout, 404);
         $matches = FestivalBattleMatch::query()->where('account_id', $account->id)->where('festival_edition_id', $festivalEdition->id)
-            ->where('festival_category_id', $festivalCategory->id)->with(['entryA', 'entryB'])->withCount('votes')->orderBy('position')->get();
+            ->where('festival_category_id', $festivalCategory->id)->whereNull('festival_battle_round_id')->with(['entryA', 'entryB'])->withCount('votes')->orderBy('position')->get();
         $protected = fn (FestivalBattleMatch $match): bool => $this->bracketLocked(collect([$match])) || $match->id === $festivalEdition->active_battle_match_id;
         $currentRound = $matches->where('status', '!=', FestivalBattleMatchStatus::Completed)->min('round');
-        $locked = ! $festivalEdition->manual_battle_control || $round !== $currentRound || $matches->where('round', '>', $round)->contains($protected);
+        $locked = $round !== $currentRound || $matches->where('round', '>', $round)->contains($protected);
         $editable = $matches->where('round', $round)->reject($protected)->values();
         $entryIds = $editable->flatMap(fn (FestivalBattleMatch $match): array => [$match->entry_a_id, $match->entry_b_id])->filter()->unique();
 

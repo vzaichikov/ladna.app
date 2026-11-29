@@ -8,14 +8,14 @@
     <p data-battle-refresh-error hidden role="status" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{{ __('app.festival_battle_live_refresh_error') }}</p>
     @forelse ($matches as $match)
         @php($selectedEntryId = (int) $votes->get($match->id))
-        <form method="POST" action="{{ $guest ? route('festival.portal.battle-votes.update', [$account->slug, $edition->slug, $match]) : route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]) }}" class="rounded-2xl border border-stone-200 bg-white p-5 shadow-crm" data-battle-vote-form data-match-id="{{ $match->id }}" data-entry-a-id="{{ $match->entry_a_id }}" data-entry-b-id="{{ $match->entry_b_id }}" data-server-vote="{{ $selectedEntryId }}">
+        <form method="POST" action="{{ $guest ? route('festival.portal.battle-votes.update', [$account->slug, $edition->slug, $match]) : route('dashboard.accounts.festivals.judging.battle-votes.update', [$account, $edition, $match]) }}" class="rounded-2xl border border-stone-200 bg-white p-5 shadow-crm" data-battle-vote-form data-match-id="{{ $match->id }}" data-entry-a-id="{{ $match->entry_a_id }}" data-entry-b-id="{{ $match->entry_b_id }}" data-server-vote="{{ $selectedEntryId }}" data-round-number="{{ $match->manualRound?->number ?? $match->round }}" data-round-final="{{ $match->manualRound?->is_final ? '1' : '0' }}">
             @csrf
             @method('PUT')
 
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-lg font-semibold text-slate-950">{{ $match->category->name }}</h2>
                 <span class="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                    {{ __('app.festival_battle_round', ['round' => $match->round]) }}
+                    {{ $match->manualRound?->is_final ? __('app.festival_battle_final') : __('app.festival_battle_round', ['round' => $match->manualRound?->number ?? $match->round]) }}
                 </span>
             </div>
 

@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.191.0',
+                'date' => '2026-11-29',
+                'title' => 'Fully manual Festival battles',
+                'items' => ['Start and close rounds, mark a Final, and choose each pair as the event unfolds. Judges and Battle Meter receive the active pair. Completed winners are highlighted and results stay protected. Add a participant by name with an accepted application marked paid.'],
+                'meta' => 'Manual Festival rounds and quick participant registration.',
+            ],
+            [
                 'version' => '0.190.0',
                 'date' => '2026-11-29',
                 'title' => 'Connection controls for online Festival tickets',
@@ -1894,6 +1901,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.191.0',
+                'date' => '2026-11-29',
+                'title' => 'Повністю ручне керування батлами',
+                'items' => ['Починайте й закривайте раунди, позначайте фінал та обирайте кожну пару під час події. Судді й Battle Meter бачать активний батл. Переможці виділені, завершені результати захищені. Учасника можна швидко додати за ім’ям із прийнятою заявкою, позначеною оплаченою.'],
+                'meta' => 'Manual Festival rounds and quick participant registration.',
+            ],
             [
                 'version' => '0.190.0',
                 'date' => '2026-11-29',

@@ -94,13 +94,13 @@ class FestivalBattleRoundEditingTest extends TestCase
         $this->rejectsWithoutChanges($edition, $category, $actor, 1, array_slice($pairs, 0, 1));
     }
 
-    public function test_manual_mode_and_current_round_are_required_and_started_future_matches_block_changes(): void
+    public function test_automatic_mode_and_current_round_are_required_and_started_future_matches_block_changes(): void
     {
         [$edition, $category, $actor, $matches] = $this->bracket(4);
         $pairs = $this->pairs($matches->where('round', 1));
-        $edition->update(['manual_battle_control' => false]);
-        $this->rejectsWithoutChanges($edition, $category, $actor, 1, $pairs);
         $edition->update(['manual_battle_control' => true]);
+        $this->rejectsWithoutChanges($edition, $category, $actor, 1, $pairs);
+        $edition->update(['manual_battle_control' => false]);
         $this->rejectsWithoutChanges($edition, $category, $actor, 2, $this->pairs($matches->where('round', 2)));
         $future = $matches->firstWhere('round', 2);
         $future->update(['audience_votes_a' => 0]);
@@ -158,7 +158,7 @@ class FestivalBattleRoundEditingTest extends TestCase
         $account = Account::factory()->create(['enable_festivals' => true]);
         $actor = User::factory()->create();
         $series = FestivalSeries::factory()->for($account)->create();
-        $edition = FestivalEdition::factory()->published()->for($series)->create(['account_id' => $account->id, 'manual_battle_control' => true]);
+        $edition = FestivalEdition::factory()->published()->for($series)->create(['account_id' => $account->id, 'manual_battle_control' => false]);
         $category = FestivalCategory::factory()->for($edition)->create(['account_id' => $account->id, 'competition_format' => 'knockout']);
         $entries = collect(range(1, $entryCount))->map(function () use ($category, $account, $edition): FestivalEntry {
             $entry = FestivalEntry::factory()->create([

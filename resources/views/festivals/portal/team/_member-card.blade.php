@@ -18,7 +18,7 @@
                 <span class="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ __('app.festival_participant_profile') }}</span>
             @endif
         </div>
-        <p class="mt-1 text-sm text-slate-500">{{ __('app.date_of_birth') }}: {{ $participant->date_of_birth->format('d.m.Y') }}</p>
+        <p class="mt-1 text-sm text-slate-500">{{ __('app.date_of_birth') }}: {{ $participant->date_of_birth?->format('d.m.Y') ?? '—' }}</p>
         @if(filled($participant->notes))
             <p class="mt-2 line-clamp-2 whitespace-pre-line text-sm leading-6 text-slate-600">{{ $participant->notes }}</p>
         @endif
@@ -42,7 +42,7 @@
                 data-team-edit-first-name="{{ $participant->first_name }}"
                 data-team-edit-last-name="{{ $participant->last_name }}"
                 data-team-edit-patronymic="{{ $participant->patronymic }}"
-                data-team-edit-date-of-birth="{{ $participant->date_of_birth->format('Y-m-d') }}"
+                data-team-edit-date-of-birth="{{ $participant->date_of_birth?->format('Y-m-d') }}"
                 data-team-edit-notes="{{ $participant->notes }}"
                 data-team-edit-member-type="{{ $memberType->value }}"
                 data-team-edit-has-photo="{{ filled($participant->resolvedPhotoPath()) ? 'true' : 'false' }}"
