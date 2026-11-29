@@ -1706,6 +1706,8 @@ return [
     'festival_battle_participant_b' => 'Participant B',
     'festival_battle_choose_entry' => 'Choose an entry',
     'festival_battle_bye' => 'No opponent',
+    'festival_battle_bye_label' => 'Advance without an opponent',
+    'festival_battle_bye_copy' => 'No battle was held. The participant advances to the next round.',
     'festival_battle_save_pairs' => 'Save pairs',
     'festival_battle_generate' => 'Generate bracket',
     'festival_battle_regenerate' => 'Draw again',

@@ -27,6 +27,7 @@ class StoreFestivalBattleParticipantRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'category_id' => [$this->routeIs('dashboard.accounts.festivals.judging.battles.participants.store') ? 'required' : 'nullable', 'integer', 'min:1'],
             'round_id' => ['nullable', 'integer', 'min:1'],
         ];
     }

@@ -13,6 +13,7 @@ use App\Models\FestivalEntry;
 use App\Models\FestivalSeries;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class FestivalManualBattleWorkspaceTest extends TestCase
@@ -85,11 +86,19 @@ class FestivalManualBattleWorkspaceTest extends TestCase
     {
         [$account, $edition, $category, $owner] = $this->festival();
         $a = $this->entry($category, 'Old bracket placeholder');
-        $auto = FestivalBattleMatch::factory()->create(['account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_category_id' => $category->id, 'entry_a_id' => $a->id, 'entry_b_id' => null, 'status' => 'completed', 'winner_entry_id' => $a->id, 'round' => 1, 'position' => 1]);
+        $auto = FestivalBattleMatch::factory()->create(['account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_category_id' => $category->id, 'entry_a_id' => $a->id, 'entry_b_id' => null, 'status' => 'completed', 'winner_entry_id' => $a->id, 'combined_percentage_a' => 100, 'combined_percentage_b' => 0, 'round' => 1, 'position' => 1]);
         $this->actingAs($owner)->get($this->index($account, $edition))->assertOk()->assertDontSee('data-battle-match="'.$auto->id.'"', false)
             ->assertDontSee('Old bracket placeholder')->assertSee(__('app.festival_battle_manual_empty'));
         $edition->update(['manual_battle_control' => false]);
-        $this->get($this->index($account, $edition))->assertOk()->assertSee('Old bracket placeholder');
+        $response = $this->get($this->index($account, $edition))->assertOk()->assertSee('Old bracket placeholder')
+            ->assertSee(__('app.festival_battle_bye_label'))->assertSee(__('app.festival_battle_bye_copy'))
+            ->assertDontSee('data-battle-winner', false)
+            ->assertDontSee(__('app.festival_battle_completed_label'))->assertDontSee(__('app.festival_battle_winner_badge'))
+            ->assertDontSee(__('app.festival_battle_waiting'))->assertDontSee('100.0000%')->assertDontSee('0.0000%')
+            ->assertDontSee(__('app.festival_battle_vote_progress', ['submitted' => 0, 'total' => 0]));
+        $card = Str::between($response->getContent(), 'data-battle-match="'.$auto->id.'">', '</article>');
+        $this->assertStringNotContainsString('data-lucide="trophy"', $card);
+        $this->assertSame($a->id, $auto->refresh()->winner_entry_id);
     }
 
     public function test_manual_routes_reject_unauthorized_and_foreign_resources(): void
@@ -145,6 +154,49 @@ class FestivalManualBattleWorkspaceTest extends TestCase
         $this->post($url, ['name' => 'Closed Attempt', 'round_id' => $round->id])->assertStatus(409);
         $this->assertDatabaseMissing('festival_entries', ['festival_category_id' => $category->id, 'entry_name' => 'Foreign Attempt']);
         $this->assertDatabaseMissing('festival_entries', ['festival_category_id' => $category->id, 'entry_name' => 'Closed Attempt']);
+    }
+
+    public function test_quick_add_is_accessible_from_battle_index_in_both_modes_without_a_round(): void
+    {
+        [$account, $edition, $category, $owner] = $this->festival();
+        $create = route('dashboard.accounts.festivals.judging.battles.participants.create', [$account, $edition]);
+        $store = route('dashboard.accounts.festivals.judging.battles.participants.store', [$account, $edition]);
+        $this->actingAs($owner);
+
+        foreach ([true, false] as $manual) {
+            $edition->update(['manual_battle_control' => $manual]);
+            $this->get($this->index($account, $edition))->assertOk()->assertSee('href="'.$create.'"', false)
+                ->assertSee(__('app.festival_battle_quick_add'));
+            $this->get($create)->assertOk()->assertSee($category->name)->assertSee('name="name"', false)
+                ->assertSee('action="'.$store.'"', false);
+            $name = $manual ? 'Manual newcomer' : 'Automatic newcomer';
+            $this->post($store, ['name' => $name, 'category_id' => $category->id])
+                ->assertRedirect($this->index($account, $edition))->assertSessionHasNoErrors();
+            $entry = FestivalEntry::where('festival_category_id', $category->id)->where('entry_name', $name)->sole();
+            $this->assertSame('accepted', $entry->status->value);
+            $this->assertTrue($entry->charges()->where('status', 'paid')->exists());
+        }
+
+        $this->assertFalse(FestivalBattleRound::where('festival_edition_id', $edition->id)->exists());
+        $this->assertNull($edition->refresh()->active_battle_match_id);
+    }
+
+    public function test_quick_add_from_index_validates_input_and_rejects_unauthorized_or_unavailable_categories(): void
+    {
+        [$account, $edition, $category, $owner] = $this->festival();
+        [$foreignAccount, $foreignEdition, $foreignCategory, $foreignOwner] = $this->festival();
+        $create = route('dashboard.accounts.festivals.judging.battles.participants.create', [$account, $edition]);
+        $store = route('dashboard.accounts.festivals.judging.battles.participants.store', [$account, $edition]);
+        $this->actingAs($foreignOwner)->get($create)->assertForbidden();
+        $this->post($store, ['name' => 'Rejected', 'category_id' => $category->id])->assertForbidden();
+        $this->actingAs($owner)->postJson($store, [])->assertUnprocessable()->assertJsonValidationErrors(['name', 'category_id']);
+        $this->post($store, ['name' => 'Rejected', 'category_id' => $foreignCategory->id])->assertNotFound();
+        $category->update(['is_active' => false]);
+        $this->get($create)->assertOk()->assertSee(__('app.festival_battle_categories_empty'))->assertDontSee('name="name"', false);
+        $this->post($store, ['name' => 'Rejected', 'category_id' => $category->id])->assertNotFound();
+        $category->update(['is_active' => true, 'competition_format' => 'scored']);
+        $this->post($store, ['name' => 'Rejected', 'category_id' => $category->id])->assertNotFound();
+        $this->assertDatabaseMissing('festival_entries', ['festival_edition_id' => $edition->id, 'entry_name' => 'Rejected']);
     }
 
     /** @return array{Account, FestivalEdition, FestivalCategory, User} */

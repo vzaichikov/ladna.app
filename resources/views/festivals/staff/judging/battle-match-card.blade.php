@@ -1,5 +1,14 @@
-<article class="min-w-0 rounded-2xl border p-4 shadow-sm {{ $match->winner ? 'border-emerald-200 bg-emerald-50/40' : 'border-stone-200 bg-white' }}" data-battle-match="{{ $match->id }}">
-    @if ($match->winner)
+@php
+    $isBye = $match->status->value === 'completed' && $match->winner && ($match->entry_a_id === null || $match->entry_b_id === null);
+    $hasPlayedResult = $match->status->value === 'completed' && $match->winner && ! $isBye;
+@endphp
+<article class="min-w-0 rounded-2xl border p-4 shadow-sm {{ $hasPlayedResult ? 'border-emerald-200 bg-emerald-50/40' : 'border-stone-200 bg-white' }}" data-battle-match="{{ $match->id }}">
+    @if ($isBye)
+        <div class="mb-4 rounded-xl bg-stone-100 p-3 text-slate-800" data-battle-bye>
+            <p class="font-semibold">{{ __('app.festival_battle_bye_label') }}</p>
+            <p class="mt-1 text-sm">{{ __('app.festival_battle_bye_copy') }}</p>
+        </div>
+    @elseif ($hasPlayedResult)
         <div class="mb-4 flex items-start gap-2 rounded-xl bg-emerald-100 p-3 text-emerald-950" data-battle-winner="{{ $match->winner_entry_id }}">
             <x-ui.icon name="trophy" class="mt-0.5 h-5 w-5 shrink-0" />
             <div class="min-w-0">
@@ -14,16 +23,19 @@
         @foreach (['a', 'b'] as $side)
             @php
                 $entry = $side === 'a' ? $match->entryA : $match->entryB;
-                $winner = $entry && $match->winner_entry_id === $entry->id;
+                $winner = $hasPlayedResult && $entry && $match->winner_entry_id === $entry->id;
             @endphp
+            @continue($isBye && ! $entry)
             <div class="flex items-center justify-between gap-3 rounded-xl px-3 py-2 {{ $winner ? 'bg-emerald-100 font-semibold text-emerald-950' : 'bg-stone-50 text-slate-800' }}">
                 <span class="min-w-0 break-words">{{ $entry?->entry_name ?? __('app.festival_battle_waiting') }}</span>
                 @if ($winner)<span class="shrink-0 text-xs font-bold">{{ __('app.festival_battle_winner_badge') }}</span>@endif
             </div>
         @endforeach
     </div>
-    <p class="mt-3 text-xs text-slate-500">{{ __('app.festival_battle_vote_progress', ['submitted' => $match->votes_count, 'total' => $judgeCount]) }}</p>
-    @if ($match->winner)
+    @unless ($isBye)
+        <p class="mt-3 text-xs text-slate-500">{{ __('app.festival_battle_vote_progress', ['submitted' => $match->votes_count, 'total' => $judgeCount]) }}</p>
+    @endunless
+    @if ($hasPlayedResult)
         @if ($match->combined_percentage_a !== null)
             <p class="mt-2 text-sm font-medium text-slate-700">{{ $match->combined_percentage_a }}% · {{ $match->combined_percentage_b }}%</p>
         @endif

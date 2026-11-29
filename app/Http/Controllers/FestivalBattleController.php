@@ -240,6 +240,32 @@ class FestivalBattleController extends Controller
         return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])->with('status', __('app.festival_battle_pair_cancelled'));
     }
 
+    public function createParticipant(Request $request, Account $account, FestivalEdition $festivalEdition): View
+    {
+        $permissions = $this->managerPermissions($request, $account, $festivalEdition);
+
+        return view('festivals.staff.judging.battle-participant-create', [
+            'account' => $account,
+            'edition' => $festivalEdition,
+            'categories' => $festivalEdition->categories()->where('account_id', $account->id)
+                ->where('competition_format', FestivalCompetitionFormat::Knockout->value)
+                ->where('is_active', true)->orderBy('name')->orderBy('id')->get(),
+            'workspacePermissions' => $permissions,
+        ]);
+    }
+
+    public function storeParticipant(StoreFestivalBattleParticipantRequest $request, Account $account, FestivalEdition $festivalEdition, QuickAddFestivalBattleParticipant $add): RedirectResponse
+    {
+        $this->managerPermissions($request, $account, $festivalEdition);
+        $category = $festivalEdition->categories()->where('account_id', $account->id)
+            ->where('competition_format', FestivalCompetitionFormat::Knockout->value)
+            ->where('is_active', true)->findOrFail($request->validated('category_id'));
+        $add->execute($festivalEdition, $category, $request->user(), $request->validated('name'));
+
+        return to_route('dashboard.accounts.festivals.judging.battles.index', [$account, $festivalEdition])
+            ->with('status', __('app.festival_battle_quick_added'));
+    }
+
     public function quickAddEntry(StoreFestivalBattleParticipantRequest $request, Account $account, FestivalEdition $festivalEdition, FestivalCategory $festivalCategory, QuickAddFestivalBattleParticipant $add): RedirectResponse
     {
         $this->managerPermissions($request, $account, $festivalEdition);

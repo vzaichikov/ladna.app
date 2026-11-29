@@ -1706,6 +1706,8 @@ return [
     'festival_battle_participant_b' => 'Учасник B',
     'festival_battle_choose_entry' => 'Оберіть заявку',
     'festival_battle_bye' => 'Без суперника',
+    'festival_battle_bye_label' => 'Прохід без суперника',
+    'festival_battle_bye_copy' => 'Батл не проводився. Учасник проходить до наступного раунду.',
     'festival_battle_save_pairs' => 'Зберегти пари',
     'festival_battle_generate' => 'Сформувати сітку',
     'festival_battle_regenerate' => 'Пережеребкувати',

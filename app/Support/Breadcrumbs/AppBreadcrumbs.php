@@ -739,6 +739,7 @@ final class AppBreadcrumbs
         }
 
         $manualBattlePages = [
+            'dashboard.accounts.festivals.judging.battles.participants.create' => 'app.festival_battle_quick_add',
             'dashboard.accounts.festivals.judging.battles.manual.rounds.create' => 'app.festival_battle_start_round',
             'dashboard.accounts.festivals.judging.battles.manual.rounds.edit' => 'app.festival_battle_edit_round',
             'dashboard.accounts.festivals.judging.battles.manual.matches.create' => 'app.festival_battle_choose_pair',
