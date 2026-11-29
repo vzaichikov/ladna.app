@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.189.3',
+                'date' => '2026-11-29',
+                'title' => 'Clearer live stream access guidance',
+                'items' => ['If a Festival stream session ends, the error page explains how to reopen viewing from a paid ticket without logging in.'],
+                'meta' => 'Festival stream error guidance.',
+            ],
+            [
                 'version' => '0.189.2',
                 'date' => '2026-11-29',
                 'title' => 'Online broadcast access restored',
@@ -1873,6 +1880,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.189.3',
+                'date' => '2026-11-29',
+                'title' => 'Зрозуміла підказка для доступу до трансляції',
+                'items' => ['Якщо сеанс трансляції Фестивалю завершився, сторінка помилки пояснює, як відкрити перегляд через оплачений квиток без входу в акаунт.'],
+                'meta' => 'Festival stream error guidance.',
+            ],
             [
                 'version' => '0.189.2',
                 'date' => '2026-11-29',

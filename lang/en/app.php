@@ -2412,6 +2412,13 @@ return [
             'hint' => 'If you reached this from a saved link, log in with the correct account and try again.',
             'image_alt' => 'Ladna mascot holding a stop sign to block access',
         ],
+        '403_stream' => [
+            'eyebrow' => 'Live stream access',
+            'title' => 'We could not open the live stream',
+            'lead' => 'Open your ticket email or paid order page and select “Watch live stream” again. The player link may be outdated or your viewing session may have ended.',
+            'hint' => 'You do not need to log in or request an invitation. If the error persists, contact the organizers and provide your ticket number.',
+            'image_alt' => 'Ladna mascot holding a stop sign',
+        ],
         '404' => [
             'eyebrow' => 'Page not found',
             'title' => 'We could not find that page',

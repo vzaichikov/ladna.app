@@ -53,6 +53,32 @@ class ErrorPagesTest extends TestCase
             ->assertSee('На головну');
     }
 
+    public function test_stream_access_error_explains_ticket_reconnection_without_a_login_link(): void
+    {
+        $this->withHeader('Accept-Language', 'uk-UA,uk;q=0.9,en;q=0.8')
+            ->get('/festival-stream/watch/unavailable')
+            ->assertForbidden()
+            ->assertSee('Не вдалося відкрити трансляцію')
+            ->assertSee('Дивитися трансляцію')
+            ->assertSee('Вхід в акаунт і запрошення не потрібні')
+            ->assertDontSee('попросіть власницю студії')
+            ->assertDontSee('href="'.route('login').'"', false)
+            ->assertDontSee('href="'.route('login.en').'"', false);
+    }
+
+    public function test_stream_bootstrap_error_respects_english_session_locale_and_links_to_main_site(): void
+    {
+        config(['app.url' => 'https://ladna.test']);
+        $this->withSession(['locale' => 'en'])
+            ->get('https://stream.ladna.test/festival-stream/bootstrap?token=expired')
+            ->assertForbidden()
+            ->assertSee('We could not open the live stream')
+            ->assertSee('paid order')
+            ->assertSee('href="https://ladna.test/en"', false)
+            ->assertDontSee('ask the studio owner')
+            ->assertDontSee('href="https://stream.ladna.test/login', false);
+    }
+
     public function test_server_error_page_renders_branding_when_debug_is_disabled(): void
     {
         config(['app.debug' => false]);

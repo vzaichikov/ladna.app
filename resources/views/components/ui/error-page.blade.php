@@ -1,6 +1,10 @@
 @props([
     'image',
     'status',
+    'copyKey' => null,
+    'showLogin' => true,
+    'defaultLocale' => 'en',
+    'homeOrigin' => null,
 ])
 
 @php
@@ -18,11 +22,14 @@
 
     $errorLocale = is_string($sessionLocale) && in_array($sessionLocale, $locales, true)
         ? $sessionLocale
-        : 'en';
+        : $defaultLocale;
 
-    $homeHref = route($errorLocale === 'uk' ? 'home' : 'home.en');
+    $homeRoute = $errorLocale === 'uk' ? 'home' : 'home.en';
+    $homeHref = $homeOrigin !== null
+        ? $homeOrigin.route($homeRoute, absolute: false)
+        : route($homeRoute);
     $loginHref = route($errorLocale === 'uk' ? 'login' : 'login.en');
-    $copy = trans("app.error_pages.{$status}", [], $errorLocale);
+    $copy = trans('app.error_pages.'.($copyKey ?? $status), [], $errorLocale);
 @endphp
 
 <!DOCTYPE html>
@@ -92,9 +99,11 @@
                             <x-ui.button :href="$homeHref" size="lg">
                                 {{ trans('app.error_pages.home', [], $errorLocale) }}
                             </x-ui.button>
-                            <x-ui.button :href="$loginHref" variant="secondary" size="lg">
-                                {{ trans('app.login', [], $errorLocale) }}
-                            </x-ui.button>
+                            @if ($showLogin)
+                                <x-ui.button :href="$loginHref" variant="secondary" size="lg">
+                                    {{ trans('app.login', [], $errorLocale) }}
+                                </x-ui.button>
+                            @endif
                         </div>
                     </div>
 
