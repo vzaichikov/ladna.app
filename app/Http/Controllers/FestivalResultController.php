@@ -8,8 +8,8 @@ use App\Enums\FestivalEntryStatus;
 use App\Models\Account;
 use App\Models\FestivalCategory;
 use App\Models\FestivalEdition;
-use App\Support\Festivals\FestivalResultTableAccess;
 use App\Support\Festivals\FestivalProgramOrder;
+use App\Support\Festivals\FestivalResultTableAccess;
 use App\Support\Festivals\FestivalWorkspaceAccess;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -61,7 +61,6 @@ class FestivalResultController extends Controller
         abort_unless($this->tableAccess->categoryAllowed($this->tableAccess->staffAssignment($request->user(), $festivalEdition), $festivalCategory), 403);
         $program = $this->programOrder->judgingEntries($festivalEdition);
         $resultData = $results->execute($festivalEdition, $festivalCategory);
-        $resultData['rows'] = $this->programOrder->sortJudgingRows($resultData['rows'], $program);
 
         $data = [
             'account' => $account,

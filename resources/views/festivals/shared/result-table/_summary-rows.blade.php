@@ -1,4 +1,4 @@
-@forelse($results['rows'] as $row)
+@forelse($results['rows']->sortBy('rank') as $row)
     @php
         $entryNominations = $row['entry']->participants->flatMap->nominations->pluck('name')->unique()->values();
         $sheetsByAssignment = $row['entry']->scoreSheets->keyBy('festival_judge_assignment_id');

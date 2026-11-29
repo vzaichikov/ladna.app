@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.189.1',
+                'date' => '2026-11-29',
+                'title' => 'Festival results ordered by place',
+                'items' => ['Result tables and cards now show competitors by their placing. Tables expand to their full height without internal vertical scrolling.'],
+                'meta' => 'Festival results display improvements.',
+            ],
+            [
                 'version' => '0.189.0',
                 'date' => '2026-11-29',
                 'title' => 'Restore paid Festival ticket orders',
@@ -1859,6 +1866,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.189.1',
+                'date' => '2026-11-29',
+                'title' => 'Результати фестивалю за зайнятим місцем',
+                'items' => ['Таблиці та картки результатів показують учасників за зайнятим місцем. Таблиці розгортаються на повну висоту без внутрішнього вертикального прокручування.'],
+                'meta' => 'Festival results display improvements.',
+            ],
             [
                 'version' => '0.189.0',
                 'date' => '2026-11-29',

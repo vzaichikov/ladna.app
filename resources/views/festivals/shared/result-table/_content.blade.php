@@ -22,7 +22,7 @@
     @unless($editable)<div class="border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">{{ __('app.festival_result_table_read_only') }}</div>@endunless
 
     @if($activeTab === 'summary')
-        <div class="max-h-[calc(100vh-16rem)] overflow-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
+        <div class="overflow-x-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
             <table class="w-full min-w-[52rem] border-separate border-spacing-0 text-left text-xs tabular-nums" data-result-summary-grid>
                 <thead class="text-[10px] font-semibold uppercase tracking-wide text-slate-700">
                     <tr>
@@ -43,7 +43,7 @@
             </table>
         </div>
     @elseif($activeAssignment)
-        <div class="max-h-[calc(100vh-16rem)] overflow-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
+        <div class="overflow-x-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
             <table class="min-w-max border-separate border-spacing-0 text-left text-xs" data-result-judge-grid>
                 <thead class="text-[10px] font-semibold uppercase tracking-wide text-slate-700"><tr><th class="sticky top-0 left-0 z-40 w-16 min-w-16 border-r border-b border-slate-300 bg-sky-100 px-2 py-2">#</th><th class="sticky top-0 left-16 z-40 w-40 min-w-40 border-r border-b border-slate-300 bg-sky-100 px-2 py-2 shadow-[2px_0_0_0_#cbd5e1]">{{ __('app.festival_entry') }}</th>@foreach($criteria as $criterion)<th class="sticky top-0 z-30 w-32 min-w-32 border-r border-b border-slate-300 bg-sky-100 px-2 py-1.5 align-bottom" data-result-criterion-header="{{ $criterion->id }}"><span class="block leading-tight normal-case">{{ $criterion->name }}</span><span class="mt-1 block font-normal normal-case text-slate-500">0–{{ $criterion->max_score }}</span></th>@endforeach<th class="sticky top-0 z-30 w-44 min-w-44 border-r border-b border-slate-300 bg-sky-100 px-2 py-2">{{ __('app.festival_score_sheet_comment') }}</th><th class="sticky top-0 z-30 w-20 min-w-20 border-b border-slate-300 bg-amber-100 px-2 py-2 text-center">{{ __('app.festival_result_total') }}</th></tr></thead>
                 <tbody>
@@ -79,7 +79,7 @@
         @php
             $penaltyStoreRoute = $guest ? route('festival.portal.judging.results.table.penalties.store', [$account->slug, $edition, $category]) : route('dashboard.accounts.festivals.judging.results.table.penalties.store', [$account, $edition, $category]);
         @endphp
-        <div class="max-h-[calc(100vh-16rem)] overflow-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
+        <div class="overflow-x-auto border border-slate-300 bg-white shadow-xs scrollbar-thin" data-result-sheet-scroll>
             <table class="min-w-[50rem] border-separate border-spacing-0 text-left text-xs" data-result-penalties-grid>
                 <thead class="text-[10px] font-semibold uppercase tracking-wide text-slate-700"><tr><th class="sticky top-0 left-0 z-40 w-16 min-w-16 border-r border-b border-slate-300 bg-sky-100 px-2 py-2">#</th><th class="sticky top-0 left-16 z-40 w-40 min-w-40 border-r border-b border-slate-300 bg-sky-100 px-2 py-2 shadow-[2px_0_0_0_#cbd5e1]">{{ __('app.festival_entry') }}</th><th class="sticky top-0 z-30 w-20 min-w-20 border-r border-b border-slate-300 bg-amber-100 px-2 py-2 text-center">{{ __('app.festival_result_penalty') }}</th><th class="sticky top-0 z-30 border-b border-slate-300 bg-sky-100 px-2 py-2">{{ __('app.festival_result_table_penalties') }}</th></tr></thead>
                 <tbody>
