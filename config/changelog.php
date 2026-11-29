@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.188.3',
+                'date' => '2026-11-29',
+                'title' => 'Clearer live Festival information in Telegram',
+                'items' => ['Removed the countdown from the Telegram Mini App. Current and upcoming performances continue to update automatically.'],
+                'meta' => 'Telegram Mini App countdown removal.',
+            ],
+            [
                 'version' => '0.188.2',
                 'date' => '2026-11-29',
                 'title' => 'All available Festival seats for entrance staff',
@@ -1845,6 +1852,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.188.3',
+                'date' => '2026-11-29',
+                'title' => 'Зрозуміліша інформація про перебіг фестивалю в Telegram',
+                'items' => ['Прибрано зворотний відлік із мінізастосунку Telegram. Поточний і наступний виступи продовжують оновлюватися автоматично.'],
+                'meta' => 'Видалення зворотного відліку з мінізастосунку Telegram.',
+            ],
             [
                 'version' => '0.188.2',
                 'date' => '2026-11-29',

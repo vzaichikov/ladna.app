@@ -26,7 +26,6 @@ export function initFestivalTelegramMiniApp() {
     let contactPoll = null;
     let timelinePoll = null;
     let pollingSchedule = false;
-    let countdownTimer = null;
     let pollingPaused = true;
     let awaitingContact = false;
     let writeAccessRequested = false;
@@ -375,11 +374,6 @@ export function initFestivalTelegramMiniApp() {
                 current.append(currentHeader);
                 current.append(element('p', 'mt-2 text-lg font-semibold leading-tight text-white', numberedPerformance(active.label, active.category_number)));
                 current.append(element('p', 'mt-1 text-xs text-slate-300', [active.type_label, active.duration_label].filter(Boolean).join(' · ')));
-                if (scene.next_transition_iso && !scene.paused && !scene.completed) {
-                    const countdown = element('div', 'mt-3 font-mono text-2xl font-semibold tabular-nums text-amber-100', '--:--');
-                    countdown.dataset.festivalTelegramCountdown = scene.next_transition_iso;
-                    current.append(countdown);
-                }
                 sceneCard.append(current);
             } else {
                 const stateLabel = scene.completed
@@ -395,18 +389,6 @@ export function initFestivalTelegramMiniApp() {
         live.append(sceneList, timelineDetails(scenes));
 
         return live;
-    };
-
-    const updateCountdowns = () => {
-        root.querySelectorAll('[data-festival-telegram-countdown]').forEach((node) => {
-            const remaining = Math.max(0, Math.floor((new Date(node.dataset.festivalTelegramCountdown).getTime() - Date.now()) / 1000));
-            const hours = Math.floor(remaining / 3600);
-            const minutes = Math.floor((remaining % 3600) / 60);
-            const seconds = remaining % 60;
-            node.textContent = [hours, minutes, seconds]
-                .map((part) => String(part).padStart(2, '0'))
-                .join(':');
-        });
     };
 
     const renderEditionSchedule = (host, edition) => {
@@ -425,7 +407,6 @@ export function initFestivalTelegramMiniApp() {
         const details = host.querySelector('details');
         if (details && sameMode && previousDetails?.open) details.open = true;
         if (restoreFocus) details?.querySelector('summary')?.focus({ preventScroll: true });
-        updateCountdowns();
     };
 
     const appendEditionSections = (container, edition) => {
@@ -719,10 +700,8 @@ export function initFestivalTelegramMiniApp() {
         pollingPaused = true;
         window.clearInterval(contactPoll);
         window.clearInterval(timelinePoll);
-        window.clearInterval(countdownTimer);
         contactPoll = null;
         timelinePoll = null;
-        countdownTimer = null;
     };
 
     const startPolling = () => {
@@ -730,7 +709,6 @@ export function initFestivalTelegramMiniApp() {
 
         pollingPaused = false;
         timelinePoll = window.setInterval(refreshTimeline, 10000);
-        countdownTimer = window.setInterval(updateCountdowns, 1000);
         if (awaitingContact) contactPoll = window.setInterval(() => bootstrap(true), 1500);
 
         return true;
@@ -739,7 +717,6 @@ export function initFestivalTelegramMiniApp() {
     const resumePolling = () => {
         if (!startPolling()) return;
 
-        updateCountdowns();
         bootstrap(true);
     };
 
