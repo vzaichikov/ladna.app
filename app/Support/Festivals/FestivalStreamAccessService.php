@@ -73,7 +73,7 @@ class FestivalStreamAccessService
         }, 3);
     }
 
-    public function bootstrapToken(FestivalStreamEntitlement $entitlement, string $ip): string
+    public function bootstrapToken(FestivalStreamEntitlement $entitlement): string
     {
         $entitlement->loadMissing('stream');
 
@@ -82,22 +82,27 @@ class FestivalStreamAccessService
             'entitlement_id' => $entitlement->id,
             'portal_user_id' => $entitlement->festival_portal_user_id,
             'path' => $entitlement->stream->path,
-            'ip_hash' => $this->hashIp($this->normalizeIp($ip)),
             'expires_at' => now()->addSeconds((int) config('services.festival_stream.bootstrap_seconds', 30))->getTimestamp(),
         ]);
     }
 
     public function consumeBootstrapToken(string $token, string $ip, bool $requireOpen = true): FestivalStreamEntitlement
     {
-        $payload = $this->decrypt($token, 'bootstrap', $ip);
-        $entitlement = FestivalStreamEntitlement::query()->findOrFail((int) $payload['entitlement_id']);
-        if ($entitlement->festival_portal_user_id !== (int) $payload['portal_user_id']) {
+        $payload = $this->decryptPayload($token);
+        if (($payload['type'] ?? null) !== 'bootstrap'
+            || ! is_numeric($payload['entitlement_id'] ?? null)
+            || ! is_numeric($payload['portal_user_id'] ?? null)) {
             $this->deny();
         }
-        $this->assertAccessible($entitlement, requireOpen: $requireOpen);
-        $this->assertLease($entitlement, (string) $payload['ip_hash']);
+        $entitlement = FestivalStreamEntitlement::query()->with(['stream', 'portalUser'])->findOrFail((int) $payload['entitlement_id']);
+        if ($entitlement->festival_portal_user_id !== (int) $payload['portal_user_id']
+            || ! $entitlement->portalUser
+            || ! $entitlement->stream
+            || ! hash_equals($entitlement->stream->path, $payload['path'])) {
+            $this->deny();
+        }
 
-        return $entitlement->loadMissing('stream');
+        return $this->acquireLease($entitlement, $entitlement->portalUser, $ip, $requireOpen);
     }
 
     public function staffPreviewBootstrapToken(FestivalOnlineStream $stream, User $user, string $ip): string
@@ -117,7 +122,7 @@ class FestivalStreamAccessService
 
     public function consumeBootstrapCredential(string $token, string $ip, bool $requireOpen = true): FestivalStreamViewer
     {
-        $payload = $this->decryptPayload($token, $ip);
+        $payload = $this->decryptPayload($token);
 
         if (($payload['type'] ?? null) === 'bootstrap') {
             $entitlement = $this->consumeBootstrapToken($token, $ip, $requireOpen)
@@ -129,6 +134,8 @@ class FestivalStreamAccessService
         if (($payload['type'] ?? null) !== 'staff_preview_bootstrap') {
             $this->deny();
         }
+
+        $this->decryptPayload($token, $ip);
 
         return $this->staffPreviewViewer($payload);
     }

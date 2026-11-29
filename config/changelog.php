@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.189.2',
+                'date' => '2026-11-29',
+                'title' => 'Online broadcast access restored',
+                'items' => ['Paid Festival viewers can open the broadcast when their network switches between IPv6 and IPv4.'],
+                'meta' => 'Festival streaming access fix.',
+            ],
+            [
                 'version' => '0.189.1',
                 'date' => '2026-11-29',
                 'title' => 'Festival results ordered by place',
@@ -1866,6 +1873,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.189.2',
+                'date' => '2026-11-29',
+                'title' => 'Відновлено доступ до онлайн-трансляції',
+                'items' => ['Глядачі з оплаченими квитками Фестивалю можуть відкрити трансляцію при переході мережі між IPv6 та IPv4.'],
+                'meta' => 'Festival streaming access fix.',
+            ],
             [
                 'version' => '0.189.1',
                 'date' => '2026-11-29',

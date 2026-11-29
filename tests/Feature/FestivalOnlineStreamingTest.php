@@ -560,6 +560,44 @@ class FestivalOnlineStreamingTest extends TestCase
         $this->assertSame(0, $entitlement->leases()->count());
     }
 
+    #[DataProvider('streamProviders')]
+    public function test_paid_ticket_bootstrap_accepts_network_family_changes_and_binds_viewer_to_stream_ip(FestivalStreamProvider $provider): void
+    {
+        [$account, $edition] = $this->festival();
+        $stream = FestivalOnlineStream::factory()->enabled()->youtube()->for($edition, 'edition')->create([
+            'account_id' => $account->id,
+            'provider' => $provider,
+        ]);
+        $type = FestivalAdmissionType::factory()->online($stream)->create();
+        $guest = FestivalPortalUser::factory()->guest()->for($account)->create();
+        [$order, $entitlement] = $this->issuedOnlineOrder($stream, $type, $guest);
+        $watch = $this->withServerVariables(['REMOTE_ADDR' => '2001:db8::15'])
+            ->get(route('public.festival-orders.stream.watch', [$account->slug, $order->access_token_encrypted, $entitlement]))
+            ->assertRedirect();
+        parse_str(parse_url($watch->headers->get('Location'), PHP_URL_QUERY), $query);
+        $bootstrapUrl = route('festival.stream.bootstrap', ['token' => $query['token']]);
+        $access = app(FestivalStreamAccessService::class);
+        $cookieName = $access->viewerCookieName($stream->path);
+        $bootstrap = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.15'])
+            ->get($bootstrapUrl)->assertRedirect('/festival-stream/watch/'.$stream->path);
+        $this->assertSame(1, $entitlement->leases()->count());
+        $this->withCookie($cookieName, $bootstrap->getCookie($cookieName)->getValue())
+            ->get(route('festival.stream.player', $stream->path))->assertOk();
+        $this->get(route('festival.stream.heartbeat', $stream->path))->assertNoContent();
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8::15'])
+            ->get(route('festival.stream.player', $stream->path))->assertForbidden();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '2001:db8::16'])->get($bootstrapUrl)->assertRedirect();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.17'])->get($bootstrapUrl)->assertRedirect();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.18'])->get($bootstrapUrl)->assertForbidden();
+        $this->assertSame(3, $entitlement->leases()->count());
+        $this->travel(31)->seconds();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.15'])->get($bootstrapUrl)->assertForbidden();
+        $this->travelBack();
+        $entitlement->ticket->update(['status' => FestivalTicketStatus::Voided]);
+        $this->get($bootstrapUrl)->assertForbidden();
+    }
+
     public function test_viewer_tokens_reject_forgery_wrong_ip_path_closed_window_and_disabled_stream(): void
     {
         [$account, $edition] = $this->festival();
@@ -854,8 +892,11 @@ class FestivalOnlineStreamingTest extends TestCase
             ->assertSee($watchUrl, false)
             ->assertSee($releaseUrl, false)
             ->assertSee('Private online access');
-        $this->get($watchUrl)
+        $watch = $this->get($watchUrl)
             ->assertRedirectContains('https://stream.ladna.test/festival-stream/bootstrap?token=');
+        $this->assertSame(0, $entitlement->leases()->count());
+        parse_str(parse_url($watch->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->get(route('festival.stream.bootstrap', ['token' => $query['token']]))->assertRedirect();
         $this->assertSame(1, $entitlement->leases()->count());
         $this->delete($releaseUrl)
             ->assertRedirect(route('public.festival-orders.show', [$account->slug, $order->access_token_encrypted]));

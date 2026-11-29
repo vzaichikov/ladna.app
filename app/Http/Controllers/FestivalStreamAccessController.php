@@ -27,8 +27,8 @@ class FestivalStreamAccessController extends Controller
     public function watch(Request $request, string $accountSlug, string $accessToken, FestivalStreamEntitlement $festivalStreamEntitlement): RedirectResponse
     {
         [, $portalUser] = $this->orderGuest($request, $accountSlug, $accessToken, $festivalStreamEntitlement);
-        $entitlement = $this->access->acquireLease($festivalStreamEntitlement, $portalUser, (string) $request->ip(), requireOpen: false);
-        $token = $this->access->bootstrapToken($entitlement, (string) $request->ip());
+        $this->access->assertAccessible($festivalStreamEntitlement, $portalUser, requireOpen: false);
+        $token = $this->access->bootstrapToken($festivalStreamEntitlement);
         $gateway = rtrim((string) config('services.festival_stream.public_url'), '/');
         abort_if($gateway === '', 503, __('app.festival_stream_unavailable'));
 
