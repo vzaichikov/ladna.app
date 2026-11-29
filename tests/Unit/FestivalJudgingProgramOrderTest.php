@@ -9,7 +9,7 @@ use App\Models\FestivalScheduleSlot;
 use App\Models\FestivalStage;
 use App\Support\Festivals\FestivalProgramOrder;
 use Illuminate\Database\Eloquent\Collection;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class FestivalJudgingProgramOrderTest extends TestCase
 {
