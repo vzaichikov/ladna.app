@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.188.2',
+                'date' => '2026-11-29',
+                'title' => 'All available Festival seats for entrance staff',
+                'items' => ['The staff seat picker now shows free seats across all ticket types, selects the matching type when a seat is chosen, and refreshes availability while open.'],
+                'meta' => 'Festival staff seat availability.',
+            ],
+            [
                 'version' => '0.188.1',
                 'date' => '2026-11-29',
                 'title' => 'Telegram Mini App refresh after reopening',
@@ -1838,6 +1845,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.188.2',
+                'date' => '2026-11-29',
+                'title' => 'Усі вільні місця фестивалю для персоналу входу',
+                'items' => ['Під час видачі квитка схема показує вільні місця всіх типів, підставляє тип квитка після вибору місця та оновлює доступність, поки форма відкрита.'],
+                'meta' => 'Festival staff seat availability.',
+            ],
             [
                 'version' => '0.188.1',
                 'date' => '2026-11-29',

@@ -41,6 +41,21 @@ function initPicker(picker) {
         document.querySelectorAll('[data-preserve-seat-input]').forEach(input => { input.value = selectedId; });
     };
 
+    const typeOption = (seat) => [...ticketType.options].find((option) => option.value === String(seat.type) && !option.disabled);
+    const available = (seat) => assignedTypes.has(String(seat.type)) && typeOption(seat) && !unavailable.has(String(seat.id));
+    const describe = (seat) => [seat.label, typeOption(seat)?.textContent.trim().replace(/\s+/g, ' ')].filter(Boolean).join(' · ');
+
+    const chooseSeat = (id) => {
+        const seat = chart.seats.find((candidate) => String(candidate.id) === String(id) && candidate.floor === floorField.value && available(candidate));
+        selectedId = seat ? String(seat.id) : '';
+        if (seat && ticketType.value !== String(seat.type)) {
+            ticketType.value = String(seat.type);
+            ticketType.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+            render();
+        }
+    };
+
     const render = () => {
         const typeId = ticketType.value;
         const floor = floors.get(floorField.value);
@@ -57,17 +72,16 @@ function initPicker(picker) {
         }
 
         const floorSeats = chart.seats.filter((seat) => seat.floor === floor.id);
-        const available = (seat) => String(seat.type) === typeId && !unavailable.has(String(seat.id));
-        const selectedSeat = floorSeats.find((seat) => String(seat.id) === selectedId && available(seat));
+        const selectedSeat = floorSeats.find((seat) => String(seat.id) === selectedId && String(seat.type) === typeId && available(seat));
         selectedId = selectedSeat ? String(selectedSeat.id) : '';
 
         selection.replaceChildren(new Option(prompt, ''));
         for (const seat of floorSeats.filter(available)) {
-            selection.add(new Option(seat.label, seat.id));
+            selection.add(new Option(describe(seat), seat.id));
         }
         selection.value = selectedId;
         details.textContent = selectedSeat
-            ? [selectedSeat.label, selectedSeat.accessibility, selectedSeat.sightline].filter(Boolean).join(' · ')
+            ? [describe(selectedSeat), selectedSeat.accessibility, selectedSeat.sightline].filter(Boolean).join(' · ')
             : '';
 
         syncGuestNavigation();
@@ -95,13 +109,12 @@ function initPicker(picker) {
                 'stroke-width': id === selectedId ? 2 : 1,
             });
             const title = shape('title', {});
-            title.textContent = seat.label;
+            title.textContent = describe(seat);
             circle.append(title);
             if (enabled) {
                 circle.style.cursor = 'pointer';
                 circle.addEventListener('click', () => {
-                    selectedId = id;
-                    render();
+                    chooseSeat(id);
                 });
             }
 
@@ -143,8 +156,7 @@ function initPicker(picker) {
     });
     floorField.addEventListener('change', render);
     selection.addEventListener('change', () => {
-        selectedId = selection.value;
-        render();
+        chooseSeat(selection.value);
     });
     picker.querySelectorAll('[data-staff-seat-zoom]').forEach((button) => {
         button.addEventListener('click', () => {
@@ -157,7 +169,15 @@ function initPicker(picker) {
         queueMicrotask(render);
     });
     form.addEventListener('festival:refresh-staff-seats', refresh);
+    const refreshWhenVisible = () => {
+        if (!document.hidden && picker.getClientRects().length) refresh();
+    };
+    const timer = setInterval(() => {
+        if (!picker.isConnected) { clearInterval(timer); availabilityRequest?.abort(); return; }
+        refreshWhenVisible();
+    }, 5000);
     render();
+    refreshWhenVisible();
 }
 
 export function initFestivalStaffSeatPickers() {

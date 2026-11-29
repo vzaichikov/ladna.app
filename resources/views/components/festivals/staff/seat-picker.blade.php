@@ -19,6 +19,7 @@
                 <x-ui.button type="button" variant="secondary" size="sm" data-staff-seat-zoom="1" aria-label="{{ __('app.festival_seating_staff.zoom_in') }}">+</x-ui.button>
             </div>
         </div>
+        <p class="text-sm text-slate-600">{{ __('app.festival_seating_staff.all_types_hint') }}</p>
         <p class="hidden rounded-md bg-slate-200 px-3 py-1 text-center text-sm font-semibold text-slate-700" data-staff-seat-stage></p>
         <div class="overflow-auto overscroll-contain rounded-lg border border-stone-200 bg-white" style="max-height:{{ $large ? '65vh' : '16rem' }}">
             <svg class="block" data-staff-seat-map aria-hidden="true"></svg>

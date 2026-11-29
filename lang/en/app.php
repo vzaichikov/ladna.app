@@ -6571,6 +6571,7 @@ return [
         'generic_error' => 'The hall layout could not be saved. Refresh the page and try again.',
     ],
     'festival_seating_staff' => [
+        'all_types_hint' => 'All free seats are shown. Selecting a seat automatically selects its ticket type.',
         'floor' => 'Floor',
         'seat' => 'Seat',
         'available' => 'Available',
