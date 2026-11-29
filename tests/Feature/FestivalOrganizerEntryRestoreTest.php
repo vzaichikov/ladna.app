@@ -6,17 +6,21 @@ use App\Actions\Festivals\FestivalActivityRecorder;
 use App\Actions\Festivals\InitializeFestivalEntryWorkflow;
 use App\Actions\Festivals\ProvisionFestivalWorkflow;
 use App\Enums\AccountRole;
+use App\Enums\FestivalEntrancePassStatus;
 use App\Enums\FestivalEntryStatus;
 use App\Enums\StudioPermission;
 use App\Models\Account;
 use App\Models\FestivalCategory;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionPurchase;
+use App\Models\FestivalEntrancePass;
 use App\Models\FestivalEntry;
+use App\Models\FestivalEntryRequirement;
 use App\Models\FestivalParticipant;
 use App\Models\FestivalPortalUser;
 use App\Models\FestivalRequirementDefinition;
 use App\Models\FestivalSeries;
+use App\Models\FestivalSubmission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
@@ -75,6 +79,91 @@ class FestivalOrganizerEntryRestoreTest extends TestCase
         $this->assertSame(1, $entry->activityLogs()->where('action', 'entry.restored')->count());
     }
 
+    public function test_accepted_restore_immediately_reactivates_performer_and_helper_passes(): void
+    {
+        [$account, $edition, $owner, $entry] = $this->festival();
+        $edition->update(['registration_status' => 'closed', 'registration_closes_at' => now()->subDay()]);
+        $entry->activityLogs()->where('action', 'entry.withdrawn')->update(['payload' => ['from_status' => 'accepted']]);
+        $performer = $entry->participants()->firstOrFail();
+        $helper = FestivalParticipant::factory()->create([
+            'account_id' => $account->id, 'festival_portal_user_id' => $entry->festival_portal_user_id, 'member_type' => 'helper',
+        ]);
+        $definition = FestivalRequirementDefinition::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id,
+            'type' => 'helper_selection', 'input_type' => 'helper_selection',
+        ]);
+        $requirement = FestivalEntryRequirement::query()->create([
+            'account_id' => $account->id, 'festival_entry_id' => $entry->id,
+            'festival_requirement_definition_id' => $definition->id, 'status' => 'accepted',
+        ]);
+        $requirement->selectedHelpers()->attach($helper->id, ['sort_order' => 0]);
+        FestivalSubmission::query()->create([
+            'account_id' => $account->id, 'festival_entry_id' => $entry->id,
+            'festival_entry_requirement_id' => $requirement->id, 'festival_portal_user_id' => $entry->festival_portal_user_id,
+            'value_json' => ['value' => ['enabled' => true]], 'status' => 'submitted',
+        ]);
+        $passes = collect([$performer, $helper])->map(fn (FestivalParticipant $participant): FestivalEntrancePass => FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_participant_id' => $participant->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHours(3),
+        ]));
+        $tokens = $passes->mapWithKeys(fn (FestivalEntrancePass $pass): array => [$pass->id => $pass->token_hash]);
+
+        $this->actingAs($owner)->patch($this->restoreUrl($account, $edition, $entry), ['reason' => 'Restore for the live event.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(FestivalEntryStatus::Accepted, $entry->refresh()->status);
+        foreach ($passes as $pass) {
+            $pass->refresh();
+            $this->assertSame(FestivalEntrancePassStatus::Valid, $pass->status);
+            $this->assertNotSame($tokens[$pass->id], $pass->token_hash);
+            $this->assertNull($pass->disabled_at);
+            $this->assertNull($pass->disabled_reason);
+            $this->assertNotNull($pass->credentials_rotated_at);
+        }
+        $this->assertSame(2, $edition->entrancePasses()->count());
+        $notifications = $entry->portalUser->festivalNotifications()->count();
+        $hashes = $passes->map->getRawOriginal('token_hash')->all();
+        $this->patch($this->restoreUrl($account, $edition, $entry), ['reason' => 'Repeated restore'])->assertConflict();
+        $this->assertSame($notifications, $entry->portalUser->festivalNotifications()->count());
+        $this->assertSame($hashes, $passes->map(fn (FestivalEntrancePass $pass): string => $pass->refresh()->token_hash)->all());
+    }
+
+    public function test_restoration_preserves_a_still_valid_checked_in_pass(): void
+    {
+        [$account, $edition, $owner, $entry] = $this->festival();
+        $entry->activityLogs()->where('action', 'entry.withdrawn')->update(['payload' => ['from_status' => 'accepted']]);
+        $pass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id,
+            'festival_participant_id' => $entry->participants()->firstOrFail()->id,
+            'is_checked_in' => true, 'checked_in_at' => now()->subMinute(),
+        ]);
+        $original = $pass->refresh()->getRawOriginal();
+
+        $this->actingAs($owner)->patch($this->restoreUrl($account, $edition, $entry), ['reason' => 'Restore with an existing pass.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($original, $pass->refresh()->getRawOriginal());
+        $this->assertSame(0, $entry->portalUser->festivalNotifications()->count());
+    }
+
+    public function test_accepted_restore_does_not_reactivate_an_expired_editions_pass(): void
+    {
+        [$account, $edition, $owner, $entry] = $this->festival();
+        $edition->update(['ends_at' => now()->subMinute()]);
+        $entry->activityLogs()->where('action', 'entry.withdrawn')->update(['payload' => ['from_status' => 'accepted']]);
+        $pass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id,
+            'festival_participant_id' => $entry->participants()->firstOrFail()->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHour(),
+        ]);
+        $original = $pass->refresh()->getRawOriginal();
+
+        $this->actingAs($owner)->patch($this->restoreUrl($account, $edition, $entry), ['reason' => 'Historical correction.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame($original, $pass->refresh()->getRawOriginal());
+    }
+
     #[DataProvider('previousStates')]
     public function test_restoration_recovers_the_review_state_without_granting_new_approval(string $previous, bool $legacy, string $expected): void
     {
@@ -93,6 +182,7 @@ class FestivalOrganizerEntryRestoreTest extends TestCase
         $this->actingAs($owner)->patch($this->restoreUrl($account, $edition, $entry), ['reason' => 'Restore saved progress.'])
             ->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame($expected, $entry->refresh()->status->value);
+        $this->assertSame($expected === 'accepted' ? 1 : 0, $edition->entrancePasses()->count());
     }
 
     public static function previousStates(): array

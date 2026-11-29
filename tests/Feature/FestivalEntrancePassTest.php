@@ -23,6 +23,7 @@ use App\Support\ScheduledTaskRegistry;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class FestivalEntrancePassTest extends TestCase
@@ -84,6 +85,68 @@ class FestivalEntrancePassTest extends TestCase
         $this->assertSame(['created' => 0, 'reactivated' => 0, 'disabled' => 0], $reconcile->reconcileEdition($edition->refresh()));
         $this->assertSame(FestivalEntrancePassStatus::Valid, $pass->refresh()->status);
         $this->assertTrue($pass->is_checked_in);
+    }
+
+    public function test_scoped_reconciliation_leaves_other_registrants_and_editions_untouched_and_is_idempotent(): void
+    {
+        [$account, $edition, $portalUser, $entry, $participant] = $this->acceptedPerformer();
+        $pass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_participant_id' => $participant->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHour(),
+        ]);
+        $otherPortal = FestivalPortalUser::factory()->for($account)->create();
+        $otherParticipant = FestivalParticipant::factory()->for($otherPortal)->create(['account_id' => $account->id]);
+        $unrelatedPass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_participant_id' => $otherParticipant->id,
+            'is_checked_in' => true, 'checked_in_at' => now(),
+        ]);
+        $otherEdition = FestivalEdition::factory()->published()->create([
+            'account_id' => $account->id, 'festival_series_id' => $edition->festival_series_id,
+        ]);
+        $otherEditionPass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $otherEdition->id, 'festival_participant_id' => $participant->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHour(),
+        ]);
+        $untouched = [$unrelatedPass->refresh()->getRawOriginal(), $otherEditionPass->refresh()->getRawOriginal()];
+        $reconcile = app(ReconcileFestivalEntrancePasses::class);
+
+        $this->assertSame(['created' => 0, 'reactivated' => 1, 'disabled' => 0], $reconcile->reconcileEdition($edition, $portalUser));
+        $this->assertSame(FestivalEntrancePassStatus::Valid, $pass->refresh()->status);
+        $this->assertSame($untouched, [$unrelatedPass->refresh()->getRawOriginal(), $otherEditionPass->refresh()->getRawOriginal()]);
+        $notifications = $portalUser->festivalNotifications()->count();
+        $pass->update(['is_checked_in' => true, 'checked_in_at' => now()]);
+        $validFacts = $pass->refresh()->getRawOriginal();
+        $this->assertSame(['created' => 0, 'reactivated' => 0, 'disabled' => 0], $reconcile->reconcileEdition($edition, $portalUser));
+        $this->assertSame($validFacts, $pass->refresh()->getRawOriginal());
+        $this->assertSame($notifications, $portalUser->festivalNotifications()->count());
+    }
+
+    public function test_scoped_reconciliation_rechecks_current_edition_state_and_never_reactivates_invalid_passes(): void
+    {
+        [$account, $edition, $portalUser, , $participant] = $this->acceptedPerformer();
+        $pass = FestivalEntrancePass::factory()->create([
+            'account_id' => $account->id, 'festival_edition_id' => $edition->id, 'festival_participant_id' => $participant->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHour(),
+        ]);
+        $before = $pass->refresh()->getRawOriginal();
+        foreach (['cancelled', 'archived'] as $status) {
+            FestivalEdition::query()->whereKey($edition->id)->update(['status' => $status]);
+            $this->assertSame(['created' => 0, 'reactivated' => 0, 'disabled' => 0], app(ReconcileFestivalEntrancePasses::class)->reconcileEdition($edition, $portalUser));
+            $this->assertSame($before, $pass->refresh()->getRawOriginal());
+        }
+        FestivalEdition::query()->whereKey($edition->id)->update(['status' => 'published', 'ends_at' => now()->subMinute()]);
+        $this->assertSame(['created' => 0, 'reactivated' => 0, 'disabled' => 0], app(ReconcileFestivalEntrancePasses::class)->reconcileEdition($edition, $portalUser));
+        $this->assertSame($before, $pass->refresh()->getRawOriginal());
+        $this->assertSame(0, $portalUser->festivalNotifications()->count());
+    }
+
+    public function test_scoped_reconciliation_rejects_a_registrant_from_another_account(): void
+    {
+        [, $edition] = $this->acceptedPerformer();
+        $otherPortal = FestivalPortalUser::factory()->create();
+
+        $this->expectException(HttpException::class);
+        app(ReconcileFestivalEntrancePasses::class)->reconcileEdition($edition, $otherPortal);
     }
 
     public function test_scanner_rechecks_live_eligibility_and_preserves_two_phase_admission_audit(): void

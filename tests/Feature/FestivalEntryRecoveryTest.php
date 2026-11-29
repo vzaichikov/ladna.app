@@ -15,6 +15,7 @@ use App\Models\FestivalCategory;
 use App\Models\FestivalCharge;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEditionPurchase;
+use App\Models\FestivalEntrancePass;
 use App\Models\FestivalEntry;
 use App\Models\FestivalParticipant;
 use App\Models\FestivalPaymentAttempt;
@@ -69,6 +70,23 @@ class FestivalEntryRecoveryTest extends TestCase
         $this->assertSame(['entry.withdrawn', 'entry.restored'], $restored->activityLogs()->orderBy('id')->pluck('action')->all());
         $this->assertSame($portalUser->id, $restored->activityLogs()->where('action', 'entry.restored')->firstOrFail()->actor_portal_user_id);
         Http::assertNothingSent();
+    }
+
+    public function test_self_service_draft_restore_does_not_reactivate_an_ineligible_pass(): void
+    {
+        [$entry, $portalUser] = $this->festival();
+        $pass = FestivalEntrancePass::factory()->create([
+            'account_id' => $entry->account_id, 'festival_edition_id' => $entry->festival_edition_id,
+            'festival_participant_id' => $entry->participants()->firstOrFail()->id,
+            'status' => 'disabled', 'disabled_reason' => 'eligibility_lost', 'disabled_at' => now()->subHour(),
+        ]);
+        $before = $pass->refresh()->getRawOriginal();
+
+        app(RestoreFestivalEntry::class)->execute($entry, $portalUser);
+
+        $this->assertSame(FestivalEntryStatus::Draft, $entry->refresh()->status);
+        $this->assertSame($before, $pass->refresh()->getRawOriginal());
+        $this->assertSame(0, $portalUser->festivalNotifications()->count());
     }
 
     public function test_expired_invoice_is_verified_before_restoring_and_keeps_its_payment_history(): void

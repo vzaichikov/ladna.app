@@ -7,6 +7,8 @@ use App\Enums\FestivalEntrancePassStatus;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEntrancePass;
 use App\Models\FestivalParticipant;
+use App\Models\FestivalPortalUser;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -39,22 +41,29 @@ class ReconcileFestivalEntrancePasses
     }
 
     /** @return array{created: int, reactivated: int, disabled: int} */
-    public function reconcileEdition(FestivalEdition $edition): array
+    public function reconcileEdition(FestivalEdition $edition, ?FestivalPortalUser $portalUser = null): array
     {
-        if ($edition->ends_at?->isPast()) {
-            return ['created' => 0, 'reactivated' => 0, 'disabled' => 0];
-        }
+        abort_unless($portalUser === null || $portalUser->account_id === $edition->account_id, 404);
 
-        $eligibleParticipants = in_array($edition->status, [FestivalEditionStatus::Cancelled, FestivalEditionStatus::Archived], true)
-            ? collect()
-            : $this->eligibility->queryForEdition($edition)
-                ->with('portalUser')
-                ->get()
-                ->keyBy('id');
+        $result = DB::transaction(function () use ($edition, $portalUser): array {
+            $edition = FestivalEdition::query()->whereKey($edition->id)->where('account_id', $edition->account_id)
+                ->lockForUpdate()->firstOrFail();
+            if ($edition->ends_at?->isPast()) {
+                return ['created' => 0, 'reactivated' => 0, 'disabled' => 0, 'createdOrReactivated' => collect()];
+            }
 
-        $result = DB::transaction(function () use ($edition, $eligibleParticipants): array {
+            $eligibleParticipants = in_array($edition->status, [FestivalEditionStatus::Cancelled, FestivalEditionStatus::Archived], true)
+                ? collect()
+                : $this->eligibility->queryForEdition($edition)
+                    ->when($portalUser !== null, fn (Builder $query): Builder => $query->where('festival_portal_user_id', $portalUser->id))
+                    ->with('portalUser')
+                    ->get()
+                    ->keyBy('id');
             $passes = FestivalEntrancePass::query()
+                ->where('account_id', $edition->account_id)
                 ->where('festival_edition_id', $edition->id)
+                ->when($portalUser !== null, fn (Builder $query): Builder => $query->whereHas('participant', fn (Builder $participants): Builder => $participants
+                    ->where('account_id', $edition->account_id)->where('festival_portal_user_id', $portalUser->id)))
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('festival_participant_id');

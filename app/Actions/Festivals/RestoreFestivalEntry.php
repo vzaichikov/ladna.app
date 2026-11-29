@@ -31,6 +31,7 @@ class RestoreFestivalEntry
         private readonly FestivalSaasAccess $access,
         private readonly ReconcileFestivalPaymentAttempt $reconcile,
         private readonly FestivalActivityRecorder $activity,
+        private readonly ReconcileFestivalEntrancePasses $entrancePasses,
     ) {}
 
     public function eligible(FestivalEntry $entry): bool
@@ -105,6 +106,8 @@ class RestoreFestivalEntry
                 'withdrawn_at' => null,
             ])->save();
             $this->activity->record($lockedEntry, 'entry.restored', $edition, $actor);
+
+            $this->entrancePasses->reconcileEdition($edition, $lockedEntry->portalUser);
 
             return $lockedEntry;
         }, 3);

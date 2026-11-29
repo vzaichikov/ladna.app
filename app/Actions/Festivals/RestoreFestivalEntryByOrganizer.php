@@ -30,6 +30,7 @@ class RestoreFestivalEntryByOrganizer
         private readonly FestivalParticipantLimits $participantLimits,
         private readonly ReserveFestivalEntryTrack $reserveTrack,
         private readonly FestivalActivityRecorder $activity,
+        private readonly ReconcileFestivalEntrancePasses $entrancePasses,
     ) {}
 
     public function execute(FestivalEntry $entry, User $actor, string $reason): FestivalEntry
@@ -87,6 +88,8 @@ class RestoreFestivalEntryByOrganizer
                 'status' => $status->value,
                 'reason' => trim($reason),
             ]);
+
+            $this->entrancePasses->reconcileEdition($entry->edition, $entry->portalUser);
 
             return $entry;
         }, 3);
