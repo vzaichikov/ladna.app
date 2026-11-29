@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.190.0',
+                'date' => '2026-11-29',
+                'title' => 'Connection controls for online Festival tickets',
+                'items' => ['Online tickets now show recorded viewing, last activity, and active connections out of five. Authorized staff can reset connections for one ticket.'],
+                'meta' => 'Festival online ticket connection controls.',
+            ],
+            [
                 'version' => '0.189.4',
                 'date' => '2026-11-29',
                 'title' => 'More reliable Festival live viewing',
@@ -1887,6 +1894,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.190.0',
+                'date' => '2026-11-29',
+                'title' => 'Керування підключеннями онлайн-квитків фестивалю',
+                'items' => ['Онлайн-квитки показують зафіксований перегляд, останню активність і кількість активних підключень із п’яти. Працівники з відповідними правами можуть скинути підключення окремого квитка.'],
+                'meta' => 'Festival online ticket connection controls.',
+            ],
             [
                 'version' => '0.189.4',
                 'date' => '2026-11-29',

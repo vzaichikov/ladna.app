@@ -486,6 +486,7 @@ class FestivalWorkspaceController extends Controller
         return view('festivals.staff.'.['types' => 'ticket-types', 'sold' => 'sold-tickets', 'orders' => 'ticket-orders'][$tab], compact('account', 'hall', 'ticketView', 'tab', 'admissionTypes', 'admissionAvailability', 'admissionReport', 'tickets', 'orders', 'ticketTypeOptions', 'orderProviderOptions', 'filters', 'refundRequiredOrders') + [
             'edition' => $festivalEdition,
             'workspacePermissions' => $permissions,
+            'streamConnectionLimit' => (int) config('services.festival_stream.max_ip_leases', 5),
         ]);
     }
 
@@ -502,6 +503,9 @@ class FestivalWorkspaceController extends Controller
         return FestivalTicket::query()
             ->where('festival_edition_id', $festivalEdition->id)
             ->with(['seat.edition', 'admissionType', 'orderItem', 'order.fiscalReceipt', 'order.tickets', 'order.issuer'])
+            ->with(['streamEntitlement' => fn ($query) => $query->withCount([
+                'leases as active_leases_count' => fn ($leases) => $leases->where('expires_at', '>', now()),
+            ])])
             ->when($filters['q'] !== '', fn ($query) => $query->where(fn ($query) => $query
                 ->where('code', 'like', '%'.$filters['q'].'%')
                 ->orWhereHas('seat', fn ($seats) => $seats->where('section', 'like', '%'.$filters['q'].'%')->orWhere('group_label', 'like', '%'.$filters['q'].'%')->orWhere('seat_number', 'like', '%'.$filters['q'].'%')->orWhere('floor_key', 'like', '%'.$filters['q'].'%'))

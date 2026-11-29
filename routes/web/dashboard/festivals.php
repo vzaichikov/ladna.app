@@ -229,6 +229,7 @@ Route::prefix('accounts/{account}/festivals')->name('accounts.festivals.')->midd
     Route::patch('{festivalEdition:id}/online-stream/start', [FestivalOnlineStreamController::class, 'start'])->whereNumber('festivalEdition')->name('online-stream.start');
     Route::patch('{festivalEdition:id}/online-stream/stop', [FestivalOnlineStreamController::class, 'stop'])->whereNumber('festivalEdition')->name('online-stream.stop');
     Route::delete('{festivalEdition:id}/online-stream/leases', [FestivalOnlineStreamController::class, 'resetLeases'])->whereNumber('festivalEdition')->name('online-stream.reset-leases');
+    Route::delete('{festivalEdition:id}/tickets/{festivalTicket}/stream-leases', [FestivalOnlineStreamController::class, 'resetTicketLeases'])->whereNumber('festivalEdition')->whereNumber('festivalTicket')->name('tickets.stream-leases.destroy');
     Route::post('{festivalEdition:id}/ticket-orders/{festivalTicketOrder}/refund', [FestivalWorkspaceController::class, 'refundTicketOrder'])->whereNumber('festivalEdition')->whereNumber('festivalTicketOrder')->name('ticket-orders.refund');
     Route::post('{festivalEdition:id}/ticket-orders/{festivalTicketOrder}/restore', [FestivalWorkspaceController::class, 'restoreTicketOrder'])->whereNumber('festivalEdition')->whereNumber('festivalTicketOrder')->name('ticket-orders.restore');
     Route::post('{festivalEdition:id}/tickets/issue', [FestivalTicketIssuanceController::class, 'store'])->whereNumber('festivalEdition')->name('tickets.issue.store');

@@ -18,7 +18,7 @@ class FestivalTicket extends Model
 
     protected function casts(): array
     {
-        return ['token_encrypted' => 'encrypted', 'status' => FestivalTicketStatus::class, 'is_checked_in' => 'boolean', 'checked_in_at' => 'datetime', 'voided_at' => 'datetime'];
+        return ['token_encrypted' => 'encrypted', 'status' => FestivalTicketStatus::class, 'is_checked_in' => 'boolean', 'checked_in_at' => 'datetime', 'voided_at' => 'datetime', 'last_stream_connected_at' => 'datetime'];
     }
 
     public function edition(): BelongsTo

@@ -203,6 +203,10 @@ class FestivalStreamAccessService
             }
             $this->assertAccessible($entitlement, requireOpen: $requireOpen);
             $lease = $this->assertLease($entitlement, (string) $payload['ip_hash'], true);
+            if ($entitlement->ticket->last_stream_connected_at === null
+                || $entitlement->ticket->last_stream_connected_at->lte(now()->subSeconds(30))) {
+                $entitlement->ticket->forceFill(['last_stream_connected_at' => now()])->save();
+            }
             if ($lease->last_seen_at->lte(now()->subSeconds(30))) {
                 $lease->forceFill([
                     'last_seen_at' => now(),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\FestivalAdmissionDeliveryMode;
 use App\Enums\FestivalStreamOverride;
 use App\Enums\FestivalStreamProvider;
 use App\Enums\FestivalTicketOrderStatus;
@@ -11,6 +12,7 @@ use App\Models\FestivalEdition;
 use App\Models\FestivalOnlineStream;
 use App\Models\FestivalStreamEntitlement;
 use App\Models\FestivalStreamIpLease;
+use App\Models\FestivalTicket;
 use App\Models\FestivalTicketOrder;
 use App\Models\User;
 use App\Support\Festivals\FestivalMediaMtxGateway;
@@ -176,6 +178,37 @@ class FestivalOnlineStreamController extends Controller
         }, 3);
 
         return back()->with('status', __('app.festival_stream_devices_released'));
+    }
+
+    public function resetTicketLeases(Request $request, Account $account, FestivalEdition $festivalEdition, FestivalTicket $festivalTicket): RedirectResponse
+    {
+        $permissions = $this->streamingPermissions($request, $account, $festivalEdition);
+        abort_unless($permissions['finance'], 403);
+        abort_unless($festivalTicket->account_id === $account->id
+            && $festivalTicket->festival_edition_id === $festivalEdition->id, 404);
+        $festivalTicket->loadMissing(['admissionType', 'order']);
+        abort_unless($festivalTicket->admissionType?->delivery_mode === FestivalAdmissionDeliveryMode::OnlineStream
+            && $festivalTicket->admissionType->account_id === $account->id
+            && $festivalTicket->admissionType->festival_edition_id === $festivalEdition->id, 404);
+
+        DB::transaction(function () use ($account, $festivalEdition, $festivalTicket): void {
+            $stream = FestivalOnlineStream::query()
+                ->whereKey($festivalTicket->admissionType->festival_online_stream_id)
+                ->where('account_id', $account->id)
+                ->where('festival_edition_id', $festivalEdition->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $entitlement = FestivalStreamEntitlement::query()
+                ->where('account_id', $account->id)
+                ->where('festival_ticket_id', $festivalTicket->id)
+                ->where('festival_online_stream_id', $stream->id)
+                ->where('festival_portal_user_id', $festivalTicket->order->festival_portal_user_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+            $entitlement->leases()->delete();
+        }, 3);
+
+        return back()->with('status', __('app.festival_ticket_stream_connections_reset', ['code' => $festivalTicket->code]));
     }
 
     public function preview(Request $request, Account $account, FestivalEdition $festivalEdition): RedirectResponse
