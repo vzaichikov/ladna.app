@@ -7,6 +7,7 @@
     data-seat-label="{{ __('app.festival_seating.seat_label', ['number' => ':number']) }}"
     data-selected-label="{{ __('app.festival_seating.selected') }}"
     data-unavailable-label="{{ __('app.festival_seating.unavailable_state') }}"
+    data-held-label="{{ __('app.festival_seating.temporarily_held') }}"
     data-unavailable-message="{{ __('app.festival_seating.unavailable') }}"
     data-expired-message="{{ __('app.festival_seating.hold_expired') }}"
     data-network-error="{{ __('app.festival_seating.network_error') }}"
@@ -65,6 +66,7 @@
             <div class="flex flex-wrap gap-x-4 gap-y-2">
                 <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-blue-600" aria-hidden="true"></span>{{ __('app.festival_seating.available') }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-slate-950 text-center text-[9px] leading-3 text-white" aria-hidden="true">✓</span>{{ __('app.festival_seating.selected') }}</span>
+                <span class="inline-flex items-center gap-1.5"><svg class="size-3 rounded-full bg-slate-200 text-slate-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{{ __('app.festival_seating.temporarily_held') }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-slate-300 text-center text-[9px] leading-3 text-slate-600" aria-hidden="true">×</span>{{ __('app.festival_seating.unavailable_state') }}</span>
             </div>
         </div>

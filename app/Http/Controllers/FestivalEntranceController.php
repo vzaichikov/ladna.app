@@ -6,18 +6,21 @@ use App\Actions\Festivals\FestivalDoorTicketSale;
 use App\Actions\Festivals\FestivalEntrancePassEligibility;
 use App\Actions\Festivals\FestivalEntrancePassScanner;
 use App\Actions\Festivals\FestivalTicketScanner;
+use App\Actions\Festivals\ReleaseFestivalSeatHold;
 use App\Enums\FestivalEditionStatus;
 use App\Enums\FestivalEntrancePassStatus;
 use App\Enums\FestivalTeamMemberType;
 use App\Enums\FestivalTicketOrderStatus;
 use App\Enums\FestivalTicketStatus;
 use App\Http\Requests\EntranceGuestSearchRequest;
+use App\Http\Requests\ReleaseFestivalSeatHoldRequest;
 use App\Http\Requests\StoreDoorTicketSaleRequest;
 use App\Http\Requests\UndoTicketAdmissionRequest;
 use App\Models\Account;
 use App\Models\FestivalCashEntry;
 use App\Models\FestivalEdition;
 use App\Models\FestivalEntrancePass;
+use App\Models\FestivalSeat;
 use App\Models\FestivalTicket;
 use App\Models\FestivalTicketOrder;
 use App\Models\IntegrationSetting;
@@ -61,7 +64,7 @@ class FestivalEntranceController extends Controller
             'edition' => $festivalEdition,
             'festivalEdition' => $festivalEdition,
             'overview' => $this->overview($festivalEdition),
-            'hall' => app(FestivalHallOccupancy::class)->present($festivalEdition),
+            'hall' => app(FestivalHallOccupancy::class)->present($festivalEdition, includeRelease: true),
             'generalAdmissionCount' => $this->generalAdmissionCount($festivalEdition),
             'attendanceView' => $request->query('view') === 'hall' ? 'hall' : 'guests',
             'workspacePermissions' => $workspaceAccess->permissions($request->user(), $account, $festivalEdition),
@@ -75,6 +78,19 @@ class FestivalEntranceController extends Controller
 
         return response()->json($request->query('view') === 'hall' ? $this->hallOverview($festivalEdition) : $this->overview($festivalEdition))
             ->withHeaders($this->privateHeaders());
+    }
+
+    public function releaseSeatHold(
+        ReleaseFestivalSeatHoldRequest $request,
+        Account $account,
+        FestivalEdition $festivalEdition,
+        FestivalSeat $seat,
+        ReleaseFestivalSeatHold $release,
+    ): JsonResponse {
+        $this->authorizeDoorStaff($request, $account, $festivalEdition);
+        $release->execute($festivalEdition, $seat, $request->user(), $request->validated('reservation_token'), $request->validated('reason'));
+
+        return response()->json(['message' => __('app.festival_seat_release.success')])->withHeaders($this->privateHeaders());
     }
 
     public function seatAvailability(Request $request, Account $account, FestivalEdition $festivalEdition): JsonResponse
@@ -376,7 +392,7 @@ class FestivalEntranceController extends Controller
         ];
 
         return [
-            'hall' => app(FestivalHallOccupancy::class)->present($edition, ! request()->boolean('state_only')),
+            'hall' => app(FestivalHallOccupancy::class)->present($edition, ! request()->boolean('state_only'), includeRelease: true),
             'general_admission' => $this->generalAdmissionCount($edition),
             'participants' => $counts(FestivalTeamMemberType::Performer), 'helpers' => $counts(FestivalTeamMemberType::Helper),
         ];

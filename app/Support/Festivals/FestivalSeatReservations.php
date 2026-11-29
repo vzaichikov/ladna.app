@@ -20,6 +20,14 @@ use Illuminate\Validation\ValidationException;
 
 class FestivalSeatReservations
 {
+    public function releaseToken(FestivalSeat $seat, ?FestivalTicketOrder $order = null): string
+    {
+        return hash_hmac('sha256', json_encode([
+            $seat->id, $seat->hold_key, $seat->hold_expires_at?->toIso8601String(),
+            $order?->id, $order?->expires_at?->toIso8601String(), $order?->payment_expires_at?->toIso8601String(),
+        ], JSON_THROW_ON_ERROR), (string) config('app.key'));
+    }
+
     /** @return Builder<FestivalSeat> */
     public function live(FestivalEdition $edition): Builder
     {

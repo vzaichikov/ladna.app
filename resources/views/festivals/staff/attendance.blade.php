@@ -54,7 +54,7 @@
                 <span>{{ __('app.festival_journey.helpers') }}: <strong data-hall-helpers>{{ $overview['helpers']['passed'] }}/{{ $overview['helpers']['total'] }}</strong></span>
                 <span>{{ __('app.festival_journey.capacity') }}: <strong>{{ count($hall['seats']) }}</strong></span>
             </div>
-            <x-festivals.seat-map :projection="$hall" :refresh-url="route('dashboard.accounts.festivals.attendance.data', [$account, $festivalEdition, 'view' => 'hall', 'state_only' => 1])" />
+            <x-festivals.seat-map :projection="$hall" :release-holds="true" :refresh-url="route('dashboard.accounts.festivals.attendance.data', [$account, $festivalEdition, 'view' => 'hall', 'state_only' => 1])" />
         @else
             <x-ui.entrance-monitor :overview="$overview" />
         @endif

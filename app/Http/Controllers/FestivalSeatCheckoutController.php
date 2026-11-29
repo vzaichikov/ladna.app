@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\FestivalAdmissionDeliveryMode;
 use App\Enums\FestivalEditionStatus;
+use App\Enums\FestivalTicketOrderStatus;
 use App\Http\Requests\FestivalSeatHoldRequest;
 use App\Models\Account;
 use App\Models\FestivalAdmissionType;
@@ -26,7 +27,6 @@ class FestivalSeatCheckoutController extends Controller
         $edition = $this->edition($request, $accountSlug, $editionSlug);
         $hold = $this->holdData($request, $edition);
         $heldIds = $hold['seat_ids'] ?? [];
-        $unavailable = $this->reservations->live($edition)->pluck('id')->flip();
         $types = $edition->admissionTypes()
             ->where('account_id', $edition->account_id)
             ->where('is_assigned_seating', true)
@@ -35,25 +35,38 @@ class FestivalSeatCheckoutController extends Controller
             ->keyBy('id');
         $saleOpen = $types->map(fn (FestivalAdmissionType $type): bool => $type->saleIsOpen());
 
-        $seats = $edition->seats()->where('account_id', $edition->account_id)->whereIn('festival_admission_type_id', $types->keys())->orderBy('id')->get()
-            ->map(fn (FestivalSeat $seat): array => [
-                'id' => $seat->id,
-                'floor' => $seat->floor_key,
-                'section' => $seat->section,
-                'group_kind' => $seat->group_kind, 'group_label' => $seat->group_label,
-                'group' => $seat->group_kind === 'table'
-                    ? __('app.festival_seating.table_label', ['label' => $seat->group_label])
-                    : __('app.festival_seating.row_label', ['label' => $seat->group_label]),
-                'number' => $seat->seat_number,
-                'x' => $seat->x,
-                'y' => $seat->y,
-                'accessibility' => $seat->accessibility,
-                'sightline' => $seat->sightline,
-                'type_id' => $seat->festival_admission_type_id,
-                'available' => ! $seat->is_blocked
-                    && $saleOpen[$seat->festival_admission_type_id]
-                    && (! isset($unavailable[$seat->id]) || in_array($seat->id, $heldIds, true)),
-            ]);
+        $seats = $edition->seats()->where('account_id', $edition->account_id)->whereIn('festival_admission_type_id', $types->keys())
+            ->withExists([
+                'orderSeats as has_paid_order' => fn ($links) => $links->whereHas('item.order', fn ($orders) => $orders
+                    ->where('account_id', $edition->account_id)->where('festival_edition_id', $edition->id)
+                    ->where('status', FestivalTicketOrderStatus::Paid->value)),
+                'orderSeats as has_pending_order' => fn ($links) => $links->whereHas('item.order', fn ($orders) => $orders
+                    ->where('account_id', $edition->account_id)->where('festival_edition_id', $edition->id)
+                    ->where('status', FestivalTicketOrderStatus::Pending->value)->where('expires_at', '>', now())),
+            ])
+            ->orderBy('id')->get()
+            ->map(function (FestivalSeat $seat) use ($heldIds, $saleOpen): array {
+                $held = $seat->has_pending_order || ($seat->hold_expires_at?->isFuture() && ! in_array($seat->id, $heldIds, true));
+                $unavailable = $seat->is_blocked || $seat->has_paid_order || ! $saleOpen[$seat->festival_admission_type_id];
+
+                return [
+                    'id' => $seat->id,
+                    'floor' => $seat->floor_key,
+                    'section' => $seat->section,
+                    'group_kind' => $seat->group_kind, 'group_label' => $seat->group_label,
+                    'group' => $seat->group_kind === 'table'
+                        ? __('app.festival_seating.table_label', ['label' => $seat->group_label])
+                        : __('app.festival_seating.row_label', ['label' => $seat->group_label]),
+                    'number' => $seat->seat_number,
+                    'x' => $seat->x,
+                    'y' => $seat->y,
+                    'accessibility' => $seat->accessibility,
+                    'sightline' => $seat->sightline,
+                    'type_id' => $seat->festival_admission_type_id,
+                    'available' => ! $unavailable && ! $held,
+                    'held' => ! $unavailable && $held,
+                ];
+            });
 
         return response()->json([
             'floors' => $request->boolean('availability_only') ? null : ($edition->seating_floors ?? []),

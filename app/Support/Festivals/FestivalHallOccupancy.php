@@ -31,7 +31,7 @@ class FestivalHallOccupancy
     }
 
     /** @return array<string, mixed> */
-    public function present(FestivalEdition $edition, bool $includeLayout = true): array
+    public function present(FestivalEdition $edition, bool $includeLayout = true, bool $includeRelease = false): array
     {
         $applicable = $edition->assigned_seating_enabled || $edition->tickets()->whereNotNull('festival_seat_id')->exists();
         $seats = $applicable ? $edition->seats()->where('account_id', $edition->account_id)
@@ -41,7 +41,7 @@ class FestivalHallOccupancy
                     ->where(fn ($live) => $live->where('status', FestivalTicketOrderStatus::Paid->value)
                         ->orWhere(fn ($pending) => $pending->where('status', FestivalTicketOrderStatus::Pending->value)->where('expires_at', '>', now()))))
                 ->with(['item.order', 'item.tickets'])])
-            ->orderBy('id')->get()->map(function (FestivalSeat $seat) use ($edition, $includeLayout): array {
+            ->orderBy('id')->get()->map(function (FestivalSeat $seat) use ($edition, $includeLayout, $includeRelease): array {
                 $seat->setRelation('edition', $edition);
                 $paid = $seat->orderSeats->first(fn (FestivalTicketOrderSeat $link): bool => $link->item->order->status === FestivalTicketOrderStatus::Paid);
                 $ticket = $paid?->item->tickets->firstWhere('festival_seat_id', $seat->id);
@@ -57,6 +57,15 @@ class FestivalHallOccupancy
                     'sellable' => $reservation === 'free' && $edition->assigned_seating_enabled && $type?->is_active && $type?->is_assigned_seating && $type?->delivery_mode === FestivalAdmissionDeliveryMode::Venue,
                     'ticket_id' => $ticket?->id,
                 ];
+                if ($includeRelease) {
+                    $pending = $seat->orderSeats->first()?->item->order;
+                    $canRelease = $reservation === 'held' && ! $seat->is_blocked;
+                    $result += [
+                        'release_token' => $canRelease ? app(FestivalSeatReservations::class)->releaseToken($seat, $pending) : null,
+                        'release_url' => $canRelease ? route('dashboard.accounts.festivals.entrance.seats.release', [$edition->account_id, $edition, $seat]) : null,
+                        'release_order' => $canRelease && $pending !== null,
+                    ];
+                }
                 if ($includeLayout) {
                     $result += ['x' => $seat->x, 'y' => $seat->y, 'accessibility' => $seat->accessibility, 'sightline' => $seat->sightline];
                 }

@@ -32,6 +32,43 @@ class FestivalPublicAssignedSeatingTest extends TestCase
         $this->postJson(route('public.festivals.admission.seat-hold', $route), ['seat_ids' => []])->assertNotFound();
     }
 
+    public function test_public_map_distinguishes_temporary_holds_without_exposing_reservation_details(): void
+    {
+        [$account, $edition] = $this->festival();
+        $seat = $this->assignedSeat($edition);
+        $map = route('public.festivals.admission.seats', [$account->slug, $edition->slug]);
+        $seat->update(['hold_key' => hash('sha256', 'another-browser'), 'hold_expires_at' => now()->addMinutes(5)]);
+
+        $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', false)->assertJsonPath('seats.0.held', true)
+            ->assertJsonPath('hold', null)->assertJsonMissingPath('seats.0.hold_key')->assertJsonMissingPath('seats.0.hold_expires_at')
+            ->assertJsonMissingPath('seats.0.orders');
+
+        $seat->update(['is_blocked' => true]);
+        $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', false)->assertJsonPath('seats.0.held', false);
+        $seat->update(['is_blocked' => false, 'hold_expires_at' => now()->subSecond()]);
+        $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', true)->assertJsonPath('seats.0.held', false);
+
+        $order = FestivalTicketOrder::factory()->for($edition, 'edition')->create(['account_id' => $account->id]);
+        $item = $order->items()->create([
+            'account_id' => $account->id, 'festival_admission_type_id' => $seat->festival_admission_type_id,
+            'admission_name' => 'Reserved seat', 'unit_price_cents' => 10000, 'quantity' => 1, 'total_cents' => 10000,
+        ]);
+        $item->orderSeats()->create(['festival_seat_id' => $seat->id]);
+        $this->getJson($map.'?availability_only=1')->assertOk()->assertJsonPath('seats.0.available', false)->assertJsonPath('seats.0.held', true)
+            ->assertJsonMissingPath('seats.0.order_id')->assertJsonMissingPath('seats.0.buyer_name');
+
+        foreach (['failed', 'cancelled', 'expired'] as $status) {
+            $order->update(['status' => $status]);
+            $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', true)->assertJsonPath('seats.0.held', false);
+        }
+
+        $order->update(['status' => 'pending', 'expires_at' => now()->subSecond()]);
+        $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', true)->assertJsonPath('seats.0.held', false);
+        $order->update(['status' => 'paid', 'paid_at' => now()]);
+        $seat->update(['hold_expires_at' => now()->addMinutes(5)]);
+        $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', false)->assertJsonPath('seats.0.held', false);
+    }
+
     public function test_mixed_checkout_uses_a_session_hold_and_issues_the_original_seat_once(): void
     {
         Queue::fake();
@@ -50,7 +87,7 @@ class FestivalPublicAssignedSeatingTest extends TestCase
         $draft = $this->postJson($hold, ['seat_ids' => [$seat->id]])->assertOk()->json('hold');
         $this->withSession(['festival_seat_checkout' => []]);
         $this->getJson($map)->assertOk()->assertJsonPath('hold.checkout_id', $draft['checkout_id'])
-            ->assertJsonPath('hold.seat_ids', [$seat->id]);
+            ->assertJsonPath('hold.seat_ids', [$seat->id])->assertJsonPath('seats.0.available', true)->assertJsonPath('seats.0.held', false);
 
         $cart = ['items' => [$general->id => 1], 'seat_ids' => [$seat->id], 'seat_checkout_id' => $draft['checkout_id']];
         $quote = $this->postJson(route('public.festivals.admission.promo-code', $route), $cart)

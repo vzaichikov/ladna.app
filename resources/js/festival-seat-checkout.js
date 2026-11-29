@@ -85,6 +85,12 @@ export function initFestivalSeatCheckout(root = document) {
             return [...selected].map((id) => seats.get(id)).filter(Boolean);
         }
 
+        function holdIcon() {
+            const icon = svgShape('svg', { viewBox: '0 0 24 24', width: '75%', height: '75%', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', 'data-seat-hold-icon': '' });
+            icon.append(svgShape('circle', { cx: 12, cy: 12, r: 9 }), svgShape('path', { d: 'M12 7v5l3 2' }));
+            return icon;
+        }
+
         function paintMarkers() {
             markerControls.forEach((buttons, id) => {
                 const seat = seats.get(id);
@@ -93,10 +99,14 @@ export function initFestivalSeatCheckout(root = document) {
                 const unavailable = !seat.available || saving;
                 buttons.forEach((button) => {
                     button.disabled = unavailable;
-                    button.dataset.state = chosen ? 'selected' : conflicts.has(id) ? 'conflict' : unavailable ? 'unavailable' : 'available';
+                    button.dataset.state = chosen ? 'selected' : seat.held ? 'unavailable' : conflicts.has(id) ? 'conflict' : unavailable ? 'unavailable' : 'available';
                     button.setAttribute('aria-pressed', String(chosen));
                     if (button.hasAttribute('data-seat-marker')) {
-                        button.textContent = chosen ? '✓' : seat.available ? seat.number : '×';
+                        if (!chosen && seat.held) {
+                            button.replaceChildren(holdIcon());
+                        } else {
+                            button.textContent = chosen ? '✓' : seat.available ? seat.number : '×';
+                        }
                     }
                 });
             });
@@ -130,7 +140,8 @@ export function initFestivalSeatCheckout(root = document) {
             const seatName = seatLabel(seat, true);
             const extra = seatDetails(seat);
             const price = money(seatPrice(seat));
-            const description = [seatName, price, extra].filter(Boolean).join(' · ');
+            const status = seat.held ? picker.dataset.heldLabel : !seat.available ? picker.dataset.unavailableLabel : '';
+            const description = [seatName, price, extra, status].filter(Boolean).join(' · ');
             button.title = description;
             if (mapMarker) {
                 button.className = 'festival-seat-marker';
@@ -143,6 +154,15 @@ export function initFestivalSeatCheckout(root = document) {
                 button.className = 'flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-start text-sm text-slate-950 outline-offset-1 data-[state=selected]:border-(--seat-color) data-[state=selected]:ring-1 data-[state=selected]:ring-(--seat-color) data-[state=unavailable]:opacity-50 data-[state=conflict]:border-rose-700';
                 const label = document.createElement('span');
                 label.textContent = seatLabel(seat);
+                if (seat.held) {
+                    const heldLabel = document.createElement('span');
+                    heldLabel.className = 'flex items-center gap-1 text-xs text-slate-500';
+                    const icon = holdIcon();
+                    icon.setAttribute('width', '14');
+                    icon.setAttribute('height', '14');
+                    heldLabel.append(icon, document.createTextNode(picker.dataset.heldLabel));
+                    label.append(heldLabel);
+                }
                 const priceTag = document.createElement('span');
                 priceTag.className = 'shrink-0 font-semibold tabular-nums';
                 priceTag.textContent = price;

@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.188.0',
+                'date' => '2026-11-29',
+                'title' => 'Festival seat reservation controls',
+                'items' => [
+                    'Entrance staff can release an unpaid seat reservation with a reason; payment checks protect paid tickets and payments still in progress.',
+                    'Temporary seat reservations now display a grey clock on the public seating plan and staff hall monitor.',
+                ],
+                'meta' => 'Festival seat reservation controls.',
+            ],
+            [
                 'version' => '0.187.0',
                 'date' => '2026-11-29',
                 'title' => 'Manual control of festival battles',
@@ -1821,6 +1831,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.188.0',
+                'date' => '2026-11-29',
+                'title' => 'Керування бронюванням місць фестивалю',
+                'items' => [
+                    'Персонал входу може зняти неоплачену бронь місця із зазначенням причини; перевірка оплати захищає оплачені квитки та платежі, які ще обробляються.',
+                    'Тимчасову бронь тепер позначено сірим годинником на публічній схемі місць і в моніторі залу для персоналу.',
+                ],
+                'meta' => 'Festival seat reservation controls.',
+            ],
             [
                 'version' => '0.187.0',
                 'date' => '2026-11-29',
