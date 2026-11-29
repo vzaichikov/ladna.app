@@ -3,7 +3,7 @@
 @section('festivalContent')
 @php($cover = $edition->media->firstWhere('is_cover', true))
 <main class="min-h-screen festival-page">
-    <section class="mx-auto px-5 py-8 sm:px-8 sm:py-12 {{ $edition->has_published_results ? 'w-full' : 'max-w-6xl' }}">
+    <section class="mx-auto max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
         <x-ui.public-studio-header :account="$account" />
 
         @include('festivals.public._results')

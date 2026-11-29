@@ -1,5 +1,5 @@
 @if ($publicWinnerCategories->isNotEmpty() || $publicNominations->isNotEmpty())
-    <section id="festival-results" class="w-full px-4 py-6 sm:px-8 sm:py-10" data-festival-public-results>
+    <section id="festival-results" class="{{ $landingTemplateKey === 'velvet_night' ? 'velvet-shell' : 'w-full' }} py-6 sm:py-10" data-festival-public-results>
         <header class="mb-6">
             <p class="text-sm festival-muted">{{ $edition->title }}</p>
             <h2 class="mt-1 text-3xl font-semibold festival-text sm:text-4xl">{{ __('app.festival_results') }}</h2>

@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.196.3',
+                'date' => '2026-11-29',
+                'title' => 'Aligned Festival results',
+                'items' => ['Public Festival results now share the width and alignment of the surrounding content blocks.'],
+                'meta' => 'Festival results alignment.',
+            ],
+            [
                 'version' => '0.196.2',
                 'date' => '2026-11-29',
                 'title' => 'Velvet Night results below the hero',
@@ -1972,6 +1979,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.196.3',
+                'date' => '2026-11-29',
+                'title' => 'Вирівняні результати фестивалю',
+                'items' => ['Публічні результати фестивалю тепер мають ту саму ширину та вирівнювання, що й інші блоки сторінки.'],
+                'meta' => 'Festival results alignment.',
+            ],
             [
                 'version' => '0.196.2',
                 'date' => '2026-11-29',
