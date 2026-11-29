@@ -27,6 +27,9 @@ export function initFestivalTelegramMiniApp() {
     let timelinePoll = null;
     let pollingSchedule = false;
     let countdownTimer = null;
+    let pollingPaused = true;
+    let awaitingContact = false;
+    let writeAccessRequested = false;
     let automaticActionOpened = false;
     let selectedEditionId = null;
 
@@ -619,6 +622,8 @@ export function initFestivalTelegramMiniApp() {
 
         if (state.authorized) {
             window.clearInterval(contactPoll);
+            contactPoll = null;
+            awaitingContact = false;
         }
     };
 
@@ -643,7 +648,10 @@ export function initFestivalTelegramMiniApp() {
             render();
             if (state.authorized) {
                 window.clearInterval(contactPoll);
-                telegram?.requestWriteAccess?.(() => {});
+                if (!writeAccessRequested) {
+                    writeAccessRequested = true;
+                    telegram?.requestWriteAccess?.(() => {});
+                }
                 const params = new URLSearchParams(window.location.search);
                 const action = params.get('action');
                 const targetId = Number(params.get('target_id')) || null;
@@ -691,7 +699,9 @@ export function initFestivalTelegramMiniApp() {
         telegram.requestContact((accepted) => {
             if (!accepted) return;
             root.querySelector('[data-festival-telegram-auth-copy]').textContent = labels.authorization_waiting;
-            contactPoll = window.setInterval(() => bootstrap(true), 1500);
+            awaitingContact = true;
+            window.clearInterval(contactPoll);
+            if (!pollingPaused) contactPoll = window.setInterval(() => bootstrap(true), 1500);
         });
     });
 
@@ -705,15 +715,44 @@ export function initFestivalTelegramMiniApp() {
         });
     });
 
-    render();
-    bootstrap();
-    timelinePoll = window.setInterval(() => {
-        if (!document.hidden) refreshTimeline();
-    }, 10000);
-    countdownTimer = window.setInterval(updateCountdowns, 1000);
-    window.addEventListener('pagehide', () => {
+    const pausePolling = () => {
+        pollingPaused = true;
         window.clearInterval(contactPoll);
         window.clearInterval(timelinePoll);
         window.clearInterval(countdownTimer);
-    }, { once: true });
+        contactPoll = null;
+        timelinePoll = null;
+        countdownTimer = null;
+    };
+
+    const startPolling = () => {
+        if (!pollingPaused || document.hidden || telegram?.isActive === false) return false;
+
+        pollingPaused = false;
+        timelinePoll = window.setInterval(refreshTimeline, 10000);
+        countdownTimer = window.setInterval(updateCountdowns, 1000);
+        if (awaitingContact) contactPoll = window.setInterval(() => bootstrap(true), 1500);
+
+        return true;
+    };
+
+    const resumePolling = () => {
+        if (!startPolling()) return;
+
+        updateCountdowns();
+        bootstrap(true);
+    };
+
+    window.addEventListener('pagehide', pausePolling);
+    window.addEventListener('pageshow', resumePolling);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) pausePolling();
+        else resumePolling();
+    });
+    telegram?.onEvent?.('deactivated', pausePolling);
+    telegram?.onEvent?.('activated', resumePolling);
+
+    render();
+    bootstrap();
+    startPolling();
 }

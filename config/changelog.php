@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.188.1',
+                'date' => '2026-11-29',
+                'title' => 'Telegram Mini App refresh after reopening',
+                'items' => ['Returning to the Festival Telegram Mini App immediately refreshes its data and resumes schedule updates and countdowns.'],
+                'meta' => 'Telegram Mini App resume fix.',
+            ],
+            [
                 'version' => '0.188.0',
                 'date' => '2026-11-29',
                 'title' => 'Festival seat reservation controls',
@@ -1831,6 +1838,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.188.1',
+                'date' => '2026-11-29',
+                'title' => 'Оновлення мінізастосунку Telegram після розгортання',
+                'items' => ['Після повернення до мінізастосунку Festival у Telegram дані одразу оновлюються, а оновлення розкладу та зворотний відлік відновлюються.'],
+                'meta' => 'Виправлення оновлення мінізастосунку Telegram.',
+            ],
             [
                 'version' => '0.188.0',
                 'date' => '2026-11-29',
