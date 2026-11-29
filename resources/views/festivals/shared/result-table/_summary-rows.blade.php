@@ -4,7 +4,7 @@
         $sheetsByAssignment = $row['entry']->scoreSheets->keyBy('festival_judge_assignment_id');
     @endphp
     <tr class="bg-white hover:bg-sky-50/30" data-result-summary-entry="{{ $row['entry']->id }}">
-        <td class="sticky left-0 z-20 w-16 min-w-16 border-r border-b border-slate-300 bg-white px-2 py-1.5 align-top font-mono text-[10px] font-semibold leading-tight text-slate-600">{{ $row['entry']->code ?: $row['entry']->id }}</td>
+        <td class="sticky left-0 z-20 w-16 min-w-16 border-r border-b border-slate-300 bg-white px-2 py-1.5 align-top font-mono text-[10px] font-semibold leading-tight text-slate-600">@if (isset($program[$row['entry']->id]))<x-festivals.performance-number :number="$program[$row['entry']->id]['number']" />@else{{ $row['entry']->code ?: $row['entry']->id }}@endif</td>
         <td class="sticky left-16 z-20 w-40 min-w-40 border-r border-b border-slate-300 bg-white px-2 py-1.5 align-top shadow-[2px_0_0_0_#cbd5e1]"><p class="truncate text-xs font-semibold text-slate-950" title="{{ $row['entry']->entry_name }}">{{ $row['entry']->entry_name }}</p><p class="mt-0.5 truncate text-[10px] text-slate-500" title="{{ $row['entry']->participants->map->displayName()->join(', ') }}">{{ $row['entry']->participants->map->displayName()->join(', ') }}</p></td>
         <td class="w-20 min-w-20 border-r border-b border-slate-300 bg-amber-50 px-2 py-1.5 text-center text-sm font-bold text-slate-950" data-result-summary-total>{{ $row['total'] }}</td>
         @foreach($assignments as $assignment)

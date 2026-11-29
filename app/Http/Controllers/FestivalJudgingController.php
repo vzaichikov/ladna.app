@@ -14,6 +14,7 @@ use App\Models\FestivalJudgeAssignment;
 use App\Models\FestivalPortalUser;
 use App\Models\FestivalScoreSheet;
 use App\Support\Festivals\FestivalJudgingCriteria;
+use App\Support\Festivals\FestivalProgramOrder;
 use App\Support\Festivals\FestivalTimelinePresenter;
 use App\Support\Festivals\FestivalWorkspaceAccess;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
 class FestivalJudgingController extends Controller
 {
     public function __construct(
+        private readonly FestivalProgramOrder $programOrder,
         private readonly FestivalJudgingCriteria $judgingCriteria,
         private readonly FestivalTimelinePresenter $timelinePresenter,
     ) {}
@@ -71,6 +73,16 @@ class FestivalJudgingController extends Controller
         $sheetQuery = $permissions['manage']
             ? FestivalScoreSheet::query()->whereHas('entry', fn ($query) => $query->where('festival_edition_id', $festivalEdition->id))
             : ($assignment?->scoreSheets()->getQuery() ?? FestivalScoreSheet::query()->whereRaw('1 = 0'));
+        $program = $permissions['manage'] ? $this->programOrder->judgingEntries($festivalEdition) : [];
+        if ($program !== []) {
+            $cases = implode(' ', array_fill(0, count($program), 'WHEN ? THEN ?'));
+            $bindings = [];
+            foreach ($program as $entryId => $performance) {
+                array_push($bindings, $entryId, $performance['position']);
+            }
+            $sheetQuery->orderByRaw("CASE festival_score_sheets.festival_entry_id {$cases} ELSE ? END", [...$bindings, count($program)]);
+        }
+
         $sheets = $sheetQuery
             ->with([
                 'entry.category.direction',
@@ -124,6 +136,7 @@ class FestivalJudgingController extends Controller
             'guest' => false,
             'fragmentUrl' => $request->fullUrlWithQuery(['fragment' => 1]),
             'managerProgress' => $managerProgress,
+            'program' => $program,
             ...$listData,
         ]);
     }

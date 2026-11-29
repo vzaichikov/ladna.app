@@ -61,10 +61,16 @@
         @forelse ($sheets as $sheet)
             @php($ownsSheet = $assignment?->id === $sheet->festival_judge_assignment_id)
             @php($progress = $managerProgress[$sheet->id])
+            @php($performance = $program[$sheet->festival_entry_id] ?? null)
             <div class="crm-row lg:grid-cols-[minmax(0,1fr)_180px_170px_minmax(12rem,auto)] lg:items-center">
                 <div class="min-w-0">
                     <h2 class="truncate font-semibold text-slate-950">
-                        {{ $ownsSheet ? $sheet->entry->entry_name : __('app.festival_private_score_sheet_label', ['id' => $sheet->id]) }}
+                        @if ($performance)
+                            <x-festivals.performance-number :number="$performance['number']" />
+                            {{ $performance['name'] }}
+                        @else
+                            {{ $ownsSheet ? $sheet->entry->entry_name : __('app.festival_private_score_sheet_label', ['id' => $sheet->id]) }}
+                        @endif
                     </h2>
                     <p class="mt-1 text-sm text-slate-500">{{ $sheet->rubric->name }} · {{ $sheet->assignment->display_name }}</p>
                 </div>

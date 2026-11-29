@@ -56,6 +56,9 @@
                 class="grid gap-4 border-b border-stone-200 p-5 last:border-b-0 lg:grid-cols-[5rem_minmax(0,1fr)_minmax(20rem,1.3fr)_9rem] lg:items-center {{ $rowIndex % 2 === 0 ? 'bg-white' : 'bg-violet-crm-50/35' }}"
             >
                 <div class="flex items-center gap-2 lg:block">
+                    @if ($program !== [])
+                        <span class="text-xs font-semibold text-slate-600">{{ __('app.festival_result_rank') }}</span>
+                    @endif
                     <p class="text-3xl font-bold tabular-nums text-slate-950">#{{ $row['rank'] }}</p>
                     @if ($row['tied'])
                         <span @class([
@@ -66,7 +69,10 @@
                     @endif
                 </div>
                 <div class="min-w-0">
-                    <h3 class="truncate text-lg font-semibold text-slate-950">{{ $row['entry']->entry_name }}</h3>
+                    <h3 class="truncate text-lg font-semibold text-slate-950">
+                        <x-festivals.performance-number :number="$program[$row['entry']->id]['number'] ?? null" />
+                        {{ $row['entry']->entry_name }}
+                    </h3>
                     <span @class([
                         'mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold',
                         'bg-emerald-100 text-emerald-800' => $row['ready'],

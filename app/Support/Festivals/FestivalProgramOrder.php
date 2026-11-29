@@ -2,11 +2,56 @@
 
 namespace App\Support\Festivals;
 
+use App\Models\FestivalEdition;
 use App\Models\FestivalScheduleSlot;
 use Illuminate\Support\Collection;
 
 class FestivalProgramOrder
 {
+    /** @return array<int, array{position: int, number: int, name: string}> */
+    public function judgingEntries(FestivalEdition $edition): array
+    {
+        if ($edition->slug !== 'charm-exotic-fest-velvet-night-autumn-2026' || $edition->account->slug !== 'charmpole') {
+            return [];
+        }
+
+        $edition->loadMissing(['publicProgramSlots.stage', 'publicProgramSlots.entry']);
+        $stages = $edition->publicProgramSlots
+            ->groupBy('festival_stage_id')
+            ->sortBy(fn (Collection $slots): string => sprintf('%010d:%020d', $slots->first()->stage->sort_order, $slots->first()->festival_stage_id));
+        $entries = [];
+
+        foreach ($stages as $slots) {
+            $tree = $this->tree($slots, includeOrphans: true);
+            $numbers = $this->performanceNumbers($tree);
+
+            foreach (collect($tree)->flatMap($this->flattenNode(...)) as $slot) {
+                $entryId = $slot->festival_entry_id;
+                if ($entryId !== null && isset($numbers[$slot->id]) && ! isset($entries[$entryId])) {
+                    $entries[$entryId] = [
+                        'position' => count($entries),
+                        'number' => $numbers[$slot->id],
+                        'name' => $slot->displayName(),
+                    ];
+                }
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $rows
+     * @param  array<int, array{position: int, number: int, name: string}>  $program
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function sortJudgingRows(Collection $rows, array $program): Collection
+    {
+        return $program === []
+            ? $rows
+            : $rows->sortBy(fn (array $row): int => $program[$row['entry']->id]['position'] ?? PHP_INT_MAX)->values();
+    }
+
     /** @param Collection<int, FestivalScheduleSlot> $items */
     public function ordered(Collection $items): Collection
     {

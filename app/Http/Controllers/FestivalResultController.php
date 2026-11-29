@@ -9,6 +9,7 @@ use App\Models\Account;
 use App\Models\FestivalCategory;
 use App\Models\FestivalEdition;
 use App\Support\Festivals\FestivalResultTableAccess;
+use App\Support\Festivals\FestivalProgramOrder;
 use App\Support\Festivals\FestivalWorkspaceAccess;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -17,6 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 class FestivalResultController extends Controller
 {
     public function __construct(
+        private readonly FestivalProgramOrder $programOrder,
         private readonly FestivalWorkspaceAccess $workspaceAccess,
         private readonly FestivalResultTableAccess $tableAccess,
     ) {}
@@ -57,11 +59,16 @@ class FestivalResultController extends Controller
         $permissions = $this->viewPermissions($request, $account, $festivalEdition);
         $this->assertCategory($account, $festivalEdition, $festivalCategory);
         abort_unless($this->tableAccess->categoryAllowed($this->tableAccess->staffAssignment($request->user(), $festivalEdition), $festivalCategory), 403);
+        $program = $this->programOrder->judgingEntries($festivalEdition);
+        $resultData = $results->execute($festivalEdition, $festivalCategory);
+        $resultData['rows'] = $this->programOrder->sortJudgingRows($resultData['rows'], $program);
+
         $data = [
             'account' => $account,
             'edition' => $festivalEdition,
             'category' => $festivalCategory->loadMissing('direction'),
-            'results' => $results->execute($festivalEdition, $festivalCategory),
+            'results' => $resultData,
+            'program' => $program,
             'fragmentUrl' => route('dashboard.accounts.festivals.judging.results.show', [$account, $festivalEdition, $festivalCategory]).'?fragment=1',
             'workspacePermissions' => $permissions,
         ];

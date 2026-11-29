@@ -18,6 +18,7 @@ use App\Models\FestivalPenalty;
 use App\Models\FestivalPortalUser;
 use App\Models\FestivalScoreSheet;
 use App\Support\Festivals\FestivalJudgingCriteria;
+use App\Support\Festivals\FestivalProgramOrder;
 use App\Support\Festivals\FestivalResultTableAccess;
 use App\Support\Festivals\FestivalWorkspaceAccess;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +29,7 @@ use Illuminate\View\View;
 class FestivalResultTableController extends Controller
 {
     public function __construct(
+        private readonly FestivalProgramOrder $programOrder,
         private readonly FestivalResultTableAccess $access,
         private readonly FestivalWorkspaceAccess $workspaceAccess,
         private readonly FestivalJudgingCriteria $judgingCriteria,
@@ -151,7 +153,9 @@ class FestivalResultTableController extends Controller
     /** @return array<string, mixed> */
     private function tableData(Request $request, Account $account, FestivalEdition $edition, FestivalCategory $category, bool $editable, bool $guest): array
     {
+        $program = $this->programOrder->judgingEntries($edition);
         $results = $this->results->execute($edition, $category);
+        $results['rows'] = $this->programOrder->sortJudgingRows($results['rows'], $program);
         $assignments = $results['assignments'];
         $requestedTab = $request->string('tab')->toString();
         $activeAssignment = $assignments->first(fn (FestivalJudgeAssignment $assignment): bool => $requestedTab === 'judge-'.$assignment->id);
@@ -160,7 +164,7 @@ class FestivalResultTableController extends Controller
             ? $this->judgingCriteria->sectionsFor($activeAssignment, $results['rubric'])->flatMap->criteria->values()
             : collect();
 
-        return compact('account', 'edition', 'category', 'results', 'assignments', 'activeAssignment', 'activeTab', 'criteria', 'editable', 'guest');
+        return compact('account', 'edition', 'category', 'results', 'assignments', 'activeAssignment', 'activeTab', 'criteria', 'editable', 'guest', 'program');
     }
 
     private function assertStaffEdit(Request $request, Account $account, FestivalEdition $edition, FestivalCategory $category): void
@@ -223,7 +227,9 @@ class FestivalResultTableController extends Controller
             return back()->with('status', __('app.festival_score_saved'));
         }
 
+        $program = $this->programOrder->judgingEntries($edition);
         $results = $this->results->execute($edition, $category);
+        $results['rows'] = $this->programOrder->sortJudgingRows($results['rows'], $program);
 
         return response()->json([
             'message' => __('app.festival_score_saved'),
@@ -232,6 +238,7 @@ class FestivalResultTableController extends Controller
             'summary_html' => view('festivals.shared.result-table._summary-rows', [
                 'results' => $results,
                 'assignments' => $results['assignments'],
+                'program' => $program,
             ])->render(),
             'guest' => $guest,
         ]);
