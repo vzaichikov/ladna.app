@@ -40,7 +40,7 @@ class SaveFestivalScoreSheet
                 throw ValidationException::withMessages(['scores' => __('app.festival_score_criterion_invalid')]);
             }
 
-            foreach ($submittedRows as $row) {
+            foreach ($submittedRows as $rowKey => $row) {
                 /** @var FestivalRubricCriterion $criterion */
                 $criterion = $criteria[(int) $row['criterion_id']];
                 $storedScore = $sheet->scores()
@@ -66,7 +66,7 @@ class SaveFestivalScoreSheet
                 }
 
                 if (bccomp((string) $score, '0', 8) === -1 || bccomp((string) $score, (string) $criterion->max_score, 8) === 1) {
-                    throw ValidationException::withMessages(['scores' => __('app.festival_score_above_maximum')]);
+                    throw ValidationException::withMessages(['scores.'.$rowKey.'.score' => __('app.festival_score_above_maximum')]);
                 }
                 $sheet->scores()->updateOrCreate(
                     ['festival_rubric_criterion_id' => $criterion->id],

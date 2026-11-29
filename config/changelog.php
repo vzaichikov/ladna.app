@@ -20,6 +20,13 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.193.2',
+                'date' => '2026-11-29',
+                'title' => 'Clearer Festival score limits',
+                'items' => ['Scores above a criterion’s maximum are automatically reduced to that limit before saving. A visible badge highlights the maximum, and validation errors appear only under the affected field.'],
+                'meta' => 'Festival judging score limit corrections.',
+            ],
+            [
                 'version' => '0.193.1',
                 'date' => '2026-11-29',
                 'title' => 'Consistent Festival judging cards',
@@ -1922,6 +1929,13 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.193.2',
+                'date' => '2026-11-29',
+                'title' => 'Зрозуміліші межі суддівських оцінок',
+                'items' => ['Оцінка вище максимуму критерію автоматично знижується до нього перед збереженням. Помітна позначка показує максимум, а помилки перевірки відображаються лише під відповідним полем.'],
+                'meta' => 'Виправлення меж оцінок у суддівстві фестивалів.',
+            ],
             [
                 'version' => '0.193.1',
                 'date' => '2026-11-29',

@@ -102,14 +102,20 @@
                             <div class="grid gap-3 rounded-xl border p-4 sm:grid-cols-[minmax(0,1fr)_13rem] {{ $criterionIndex % 2 === 0 ? 'border-sky-100 bg-sky-50/60' : 'border-violet-crm-100 bg-violet-crm-50/50' }}" data-score-criterion-row>
                                 <div class="min-w-0 rounded-lg transition-shadow duration-300" data-score-autosave-field>
                                     <label class="block">
-                                        <span class="crm-label">{{ $criterion->name }} · {{ __('app.maximum') }} {{ $criterion->max_score }}</span>
+                                        <span class="crm-label">{{ $criterion->name }}</span>
                                         <input type="hidden" name="scores[{{ $criterion->id }}][criterion_id]" value="{{ $criterion->id }}">
                                         <input name="scores[{{ $criterion->id }}][comment]" value="{{ old('scores.'.$criterion->id.'.comment', $existing?->comment) }}" placeholder="{{ __('app.comment') }}" class="crm-field transition-[border-color,box-shadow,background-color] duration-300" data-score-comment data-score-autosave-control>
                                     </label>
                                     <p class="mt-1.5 hidden text-xs font-semibold text-slate-400" data-score-field-status></p>
                                 </div>
                                 <div class="min-w-0 rounded-lg transition-shadow duration-300" data-score-autosave-field>
-                                    <span class="crm-label">{{ __('app.festival_score') }}</span>
+                                    <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                                        <span class="crm-label">{{ __('app.festival_score') }}</span>
+                                        <span id="score-maximum-{{ $criterion->id }}" class="inline-flex items-center gap-1 rounded-full border border-violet-crm-200 bg-violet-crm-100 px-2.5 py-1 text-xs font-semibold text-violet-crm-900" data-score-maximum>
+                                            {{ __('app.maximum') }}
+                                            <span class="font-bold tabular-nums">{{ \Illuminate\Support\Number::format((float) $criterion->max_score, maxPrecision: 2, locale: app()->getLocale()) }}</span>
+                                        </span>
+                                    </div>
                                     <div class="grid grid-cols-[3rem_minmax(0,1fr)_3rem] overflow-hidden rounded-lg border border-stone-200 bg-white shadow-xs transition-[border-color,box-shadow,background-color] duration-300 focus-within:border-emerald-300 focus-within:ring-2 focus-within:ring-emerald-100" data-score-stepper data-score-autosave-control>
                                         <button
                                             type="button"
@@ -130,6 +136,7 @@
                                             data-section-weight="{{ $section->weight }}"
                                             data-contribution="{{ $section->contribution->value }}"
                                             aria-label="{{ $criterion->name }} · {{ __('app.festival_score') }}"
+                                            aria-describedby="score-maximum-{{ $criterion->id }}"
                                         >
                                         <button
                                             type="button"

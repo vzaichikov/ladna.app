@@ -634,13 +634,30 @@ class FestivalJudgingManagementTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->actingAs($portalJudge, 'festival')
             ->putJson($updateUrl, [
+                'scores' => [
+                    $criterion->id => ['criterion_id' => $criterion->id, 'score' => 9],
+                    $secondCriterion->id => ['criterion_id' => $secondCriterion->id, 'score' => 11],
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors', [
+                'scores.'.$secondCriterion->id.'.score' => [__('app.festival_score_above_maximum')],
+            ]);
+        $this->assertDatabaseHas('festival_criterion_scores', [
+            'festival_score_sheet_id' => $sheet->id,
+            'festival_rubric_criterion_id' => $criterion->id,
+            'score' => null,
+            'comment' => 'Comment now, score later.',
+        ]);
+        $this->actingAs($portalJudge, 'festival')
+            ->putJson($updateUrl, [
                 'scores' => [[
                     'criterion_id' => $criterion->id,
                     'score' => 99,
                 ]],
             ])
             ->assertUnprocessable()
-            ->assertJsonValidationErrors('scores');
+            ->assertJsonValidationErrors('scores.0.score');
         $this->actingAs($portalJudge, 'festival')
             ->putJson($updateUrl, [
                 'scores' => [[

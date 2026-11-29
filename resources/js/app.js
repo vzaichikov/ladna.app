@@ -10642,7 +10642,9 @@ function initFestivalScoreSheets() {
 
                 if (!response.ok || (goNext && typeof payload.next_url !== 'string')) {
                     const validationMessage = Object.values(payload.errors ?? {}).flat().find((message) => typeof message === 'string');
-                    throw new Error(validationMessage || payload.message || form.dataset.saveError);
+                    const error = new Error(validationMessage || payload.message || form.dataset.saveError);
+                    error.validationErrors = payload.errors ?? {};
+                    throw error;
                 }
 
                 savingFields.forEach((field) => {
@@ -10679,10 +10681,15 @@ function initFestivalScoreSheets() {
                 }
             } catch (exception) {
                 const errorMessage = exception instanceof Error ? exception.message : form.dataset.saveError;
+                const validationErrors = exception instanceof Error ? exception.validationErrors ?? {} : {};
                 setGlobalStatus(errorMessage, 'error');
                 savingFields.forEach((field) => {
                     const unchangedSinceRequest = (fieldRevisions.get(field) ?? 0) === savingRevisions.get(field);
-                    setFieldStatus(field, unchangedSinceRequest ? errorMessage : form.dataset.changedLabel, unchangedSinceRequest ? 'error' : 'changed');
+                    const fieldError = [...field.querySelectorAll('[name]')]
+                        .flatMap((control) => validationErrors[control.name.replace(/\[([^\]]+)\]/g, '.$1')] ?? [])
+                        .find((message) => typeof message === 'string' && message);
+                    const showError = unchangedSinceRequest && fieldError;
+                    setFieldStatus(field, showError ? fieldError : form.dataset.changedLabel, showError ? 'error' : 'changed');
                 });
             } finally {
                 saving = false;
@@ -10704,6 +10711,10 @@ function initFestivalScoreSheets() {
 
         editableInputs.forEach((input) => {
             input.addEventListener('input', () => {
+                if (input.matches('[data-score-input]') && input.validity.rangeOverflow) {
+                    input.value = String(Number(input.max));
+                }
+
                 const field = input.closest('[data-score-autosave-field]');
 
                 if (field) {
