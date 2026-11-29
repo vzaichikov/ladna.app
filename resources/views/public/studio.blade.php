@@ -148,7 +148,7 @@
                 @endforelse
             </section>
 
-            <x-ui.studio-public-listings :account="$account" :events="$events" :festivals="$festivals" />
+            <x-ui.studio-public-listings :account="$account" :events="$events" :festivals="$festivals" :listings="$listings" />
 
             <x-ui.public-contact-links :account="$account" :telegram-bot-link="$customerTelegramBotPublicContactsLink" class="mt-8" />
         </section>

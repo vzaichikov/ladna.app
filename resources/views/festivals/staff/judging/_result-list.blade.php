@@ -35,6 +35,20 @@
                 </span>
             </div>
         </div>
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1">
+                <p class="text-sm font-semibold text-slate-700" data-results-publication-status>{{ $isPublished ? __('app.festival_results_published') : __('app.festival_results_pending') }}</p>
+                @if ($canPublish)
+                    <p class="text-sm text-slate-600">{{ __('app.festival_results_publish_copy') }}</p>
+                @endif
+            </div>
+            @if ($canPublish)
+                <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.results.publish', [$account, $edition, $category]) }}">
+                    @csrf
+                    <x-ui.button type="submit" :disabled="! $results['ready'] || $isPublished" data-publish-results>{{ __('app.festival_results_publish') }}</x-ui.button>
+                </form>
+            @endif
+        </div>
         <p class="mt-4 text-sm font-semibold text-slate-600">
             {{ __('app.festival_score_progress', ['completed' => $results['completed'], 'required' => $results['required']]) }}
         </p>

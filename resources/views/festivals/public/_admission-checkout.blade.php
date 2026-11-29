@@ -8,7 +8,11 @@
 @endphp
 
 <section id="festival-admission" class="mt-8 scroll-mt-6" data-festival-admission-checkout>
-    @if ($festivalAdmissionOptions->isEmpty() && ! $festivalSeatPickerAvailable)
+    @if (! $festivalTicketSalesOpen)
+        <div class="rounded-2xl border festival-border festival-surface p-6 text-sm font-semibold festival-muted shadow-crm" data-festival-ticket-sales-closed>
+            {{ __('app.event_sales_closed') }}
+        </div>
+    @elseif ($festivalAdmissionOptions->isEmpty() && ! $festivalSeatPickerAvailable)
         <div class="rounded-2xl border festival-border festival-surface p-6 text-sm font-semibold festival-muted shadow-crm">
             {{ __('app.festival_admission_unavailable') }}
         </div>

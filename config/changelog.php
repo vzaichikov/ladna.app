@@ -20,6 +20,17 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.195.0',
+                'date' => '2026-11-29',
+                'title' => 'Festival results publication and past studio events',
+                'items' => [
+                    'Publish results for a ready Festival category or publish all ready categories together. Participants can view the published results in their cabinets.',
+                    'The studio homepage now brings together up to eight events and Festivals, showing upcoming dates first and recent past editions with an Ended label.',
+                    'Ticket purchases and pending payment resumption close when a Festival ends, while its public page and already purchased tickets remain accessible.',
+                ],
+                'meta' => 'Festival results and studio public listings.',
+            ],
+            [
                 'version' => '0.194.0',
                 'date' => '2026-11-29',
                 'title' => 'Manage eliminated battle participants',
@@ -1936,6 +1947,17 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.195.0',
+                'date' => '2026-11-29',
+                'title' => 'Публікація результатів фестивалю та минулі події студії',
+                'items' => [
+                    'Публікуйте результати готової категорії фестивалю або всіх готових категорій разом. Учасники бачать опубліковані результати у своїх кабінетах.',
+                    'На головній сторінці студії зібрано до восьми подій і фестивалів: спочатку найближчі, потім нещодавно завершені з позначкою «Завершено».',
+                    'Після завершення фестивалю купівля квитків і продовження очікуваної оплати закриваються. Публічна сторінка та вже придбані квитки залишаються доступними.',
+                ],
+                'meta' => 'Festival results and studio public listings.',
+            ],
             [
                 'version' => '0.194.0',
                 'date' => '2026-11-29',

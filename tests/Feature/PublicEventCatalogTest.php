@@ -13,7 +13,7 @@ class PublicEventCatalogTest extends TestCase
 {
     use DatabaseTransactions;
 
-    public function test_studio_landing_shows_published_current_events_between_maps_and_contacts(): void
+    public function test_studio_landing_shows_published_current_and_past_events_between_maps_and_contacts(): void
     {
         $account = Account::factory()->create([
             'default_language' => 'en',
@@ -57,7 +57,8 @@ class PublicEventCatalogTest extends TestCase
                 'data-public-events-rail',
                 __('app.public_contact_title', ['studio' => $account->name]),
             ], false)
-            ->assertDontSee('Past Studio Event')
+            ->assertSee('Past Studio Event')
+            ->assertSee(__('app.ended'))
             ->assertDontSee('Draft Studio Event')
             ->assertDontSee('Cancelled Studio Event');
 

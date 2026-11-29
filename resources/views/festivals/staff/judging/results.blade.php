@@ -4,7 +4,19 @@
 
 @section('content')
 <x-festivals.staff.workspace :$account :$edition :permissions="$workspacePermissions">
-    <x-ui.page-header :title="__('app.festival_results')" :copy="__('app.festival_results_realtime_copy')" />
+    <x-ui.page-header :title="__('app.festival_results')" :copy="__('app.festival_results_realtime_copy')">
+        @if ($canPublish)
+            <x-slot:actions>
+                <form method="POST" action="{{ route('dashboard.accounts.festivals.judging.results.publish-all', [$account, $edition]) }}">
+                    @csrf
+                    <x-ui.button type="submit" data-publish-all-results>{{ __('app.festival_results_publish_all') }}</x-ui.button>
+                </form>
+            </x-slot:actions>
+        @endif
+    </x-ui.page-header>
+    @if ($canPublish)
+        <p class="text-sm text-slate-600">{{ __('app.festival_results_publish_all_copy') }}</p>
+    @endif
 
     <x-ui.filter-bar
         :action="route('dashboard.accounts.festivals.judging.results.index', [$account, $edition])"

@@ -42,6 +42,7 @@ class FestivalAdmissionType extends Model
     public function scopeAvailableForSale(Builder $query): Builder
     {
         return $query
+            ->whereHas('edition', fn (Builder $edition) => $edition->ticketSalesOpen())
             ->where('is_active', true)
             ->where(fn (Builder $query) => $query
                 ->where('is_assigned_seating', false)

@@ -288,7 +288,11 @@ class FestivalPaymentService
 
     public function startOrder(FestivalTicketOrder $order, ?string $userAgent = null): PaymentCheckout
     {
-        $order->loadMissing(['account', 'edition']);
+        $order->loadMissing('account');
+        $order->load('edition');
+        if (! $order->edition->ticketSalesAreOpen()) {
+            throw ValidationException::withMessages(['items' => __('app.festival_admission_unavailable')]);
+        }
 
         try {
             $setting = $this->setting($order->account, (string) $order->provider);

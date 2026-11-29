@@ -63,6 +63,26 @@ class FestivalEdition extends Model
         return $query->where('ends_at', '>=', now());
     }
 
+    public function isCompleted(): bool
+    {
+        return $this->status === FestivalEditionStatus::Completed
+            || ($this->ends_at?->lessThanOrEqualTo(now()) ?? false);
+    }
+
+    public function ticketSalesAreOpen(): bool
+    {
+        return in_array($this->status, [FestivalEditionStatus::Published, FestivalEditionStatus::InProgress], true)
+            && $this->cancelled_at === null
+            && ($this->ends_at?->isFuture() ?? false);
+    }
+
+    public function scopeTicketSalesOpen(Builder $query): Builder
+    {
+        return $query->whereIn('status', [FestivalEditionStatus::Published->value, FestivalEditionStatus::InProgress->value])
+            ->whereNull('cancelled_at')
+            ->where('ends_at', '>', now());
+    }
+
     public function registrationIsOpen(?CarbonInterface $at = null): bool
     {
         $at ??= now();

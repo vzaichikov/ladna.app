@@ -4,7 +4,6 @@ namespace App\Actions\Festivals;
 
 use App\Enums\FestivalAdmissionDeliveryMode;
 use App\Enums\FestivalEditionPurchaseStatus;
-use App\Enums\FestivalEditionStatus;
 use App\Enums\FestivalPortalRole;
 use App\Enums\FestivalTicketOrderSource;
 use App\Enums\FestivalTicketOrderStatus;
@@ -64,15 +63,14 @@ class CreateFestivalTicketOrder
                 throw ValidationException::withMessages(['seat_ids' => __('app.festival_seating.unavailable')]);
             }
 
+            if (! $edition->ticketSalesAreOpen()) {
+                throw ValidationException::withMessages(['items' => __('app.festival_admission_unavailable')]);
+            }
+
             if ($holdKey !== null && $existing = $edition->ticketOrders()->where('seat_hold_key', $holdKey)->first()) {
                 $this->assertReplayMatches($existing, $input);
 
                 return $existing->load('items');
-            }
-
-            if (! in_array($edition->status, [FestivalEditionStatus::Published, FestivalEditionStatus::InProgress], true)
-                || $edition->ends_at?->isPast() || ($holdKey !== null && $edition->cancelled_at !== null)) {
-                throw ValidationException::withMessages(['items' => __('app.festival_admission_unavailable')]);
             }
 
             $purchase = FestivalEditionPurchase::query()->with('package')->where('festival_edition_id', $edition->id)->lockForUpdate()->first();

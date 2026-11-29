@@ -109,6 +109,9 @@ class FestivalRubricController extends Controller
                 'sort_order' => $this->settingsOrder->next($festivalEdition->festivalRubrics()),
             ]);
             $this->syncRubricStructure($rubric, $data['sections']);
+            if ($rubric->is_active) {
+                $this->invalidatePublishedResults($festivalEdition, $rubric->festival_category_id);
+            }
         }, 3);
 
         return $this->redirect($account, $festivalEdition);
@@ -173,12 +176,16 @@ class FestivalRubricController extends Controller
                 )->delete();
             }
 
+            $this->invalidatePublishedResults($festivalEdition, $rubric->festival_category_id);
             $rubric->update([
                 'festival_category_id' => $data['festival_category_id'] ?? null,
                 'name' => $data['name'],
                 'is_active' => $data['is_active'] ?? false,
             ]);
             $this->syncRubricStructure($rubric, $data['sections']);
+            if ($rubric->is_active) {
+                $this->invalidatePublishedResults($festivalEdition, $rubric->festival_category_id);
+            }
         }, 3);
 
         return $this->redirect($account, $festivalEdition);
@@ -193,6 +200,7 @@ class FestivalRubricController extends Controller
             $rubric = FestivalRubric::query()->whereKey($festivalRubric->id)->lockForUpdate()->firstOrFail();
             $this->assertRubric($account, $festivalEdition, $rubric);
             $rubric->update(['is_active' => ! $rubric->is_active]);
+            $this->invalidatePublishedResults($festivalEdition, $rubric->festival_category_id);
         }, 3);
 
         return back()->with('status', __('app.festival_status_saved'));
@@ -237,9 +245,31 @@ class FestivalRubricController extends Controller
     {
         $this->managerPermissions($request, $account, $festivalEdition);
         $this->assertRubric($account, $festivalEdition, $festivalRubric);
-        $this->settingsOrder->move($festivalRubric, $festivalEdition->festivalRubrics(), $request->validated('direction'));
+        DB::transaction(function () use ($request, $festivalEdition, $festivalRubric): void {
+            $this->settingsOrder->move($festivalRubric, $festivalEdition->festivalRubrics(), $request->validated('direction'));
+            if ($festivalRubric->is_active) {
+                $this->invalidatePublishedResults($festivalEdition, $festivalRubric->festival_category_id);
+            }
+        }, 3);
 
         return back()->with('status', __('app.festival_order_saved'));
+    }
+
+    private function invalidatePublishedResults(FestivalEdition $edition, ?int $categoryId): void
+    {
+        FestivalResult::query()->whereIn(
+            'festival_entry_id',
+            $edition->entries()->select('id')
+                ->when(
+                    $categoryId !== null,
+                    fn ($query) => $query->where('festival_category_id', $categoryId),
+                    fn ($query) => $query->whereNotIn('festival_category_id', FestivalRubric::query()
+                        ->select('festival_category_id')
+                        ->where('festival_edition_id', $edition->id)
+                        ->where('is_active', true)
+                        ->whereNotNull('festival_category_id')),
+                ),
+        )->delete();
     }
 
     /** @return array{manage: bool, registrations: bool, schedule: bool, finance: bool, judging: bool, ticket_check_in: bool} */

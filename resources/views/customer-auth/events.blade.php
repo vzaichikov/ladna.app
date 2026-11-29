@@ -14,7 +14,7 @@
             @if ($events->isEmpty() && $festivals->isEmpty())
                 <x-ui.empty-state :title="__('app.customer_events_and_festivals_empty')" icon="calendar" class="mt-6 bg-white" />
             @else
-                <x-ui.studio-public-listings :account="$account" :events="$events" :festivals="$festivals" />
+                <x-ui.studio-public-listings :account="$account" :events="$events" :festivals="$festivals" :listings="$listings" />
             @endif
         </section>
     </main>

@@ -120,6 +120,13 @@ class FestivalPublicAssignedSeatingTest extends TestCase
         $this->get(route('public.festival-tickets.qr', [$account->slug, $order->access_token_encrypted, $ticket->code]))
             ->assertOk()->assertHeader('Content-Type', 'image/png');
         $this->getJson($map)->assertOk()->assertJsonPath('seats.0.available', false)->assertJsonPath('hold', null);
+
+        $edition->update(['status' => 'completed']);
+        $this->postJson($endpoint, $orderInput)->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->getJson($map)->assertNotFound();
+        $this->postJson($hold, ['seat_ids' => [$seat->id]])->assertNotFound();
+        $this->get($orderUrl)->assertOk()->assertSee($ticket->code);
+        $this->assertSame(2, $order->tickets()->count());
     }
 
     public function test_assigned_only_checkout_remains_available_in_both_templates_and_survives_google_prefill(): void

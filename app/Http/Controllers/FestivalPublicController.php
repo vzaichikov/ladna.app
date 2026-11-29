@@ -59,6 +59,7 @@ class FestivalPublicController extends Controller
         $timelineWithinDates = $edition->status !== FestivalEditionStatus::Completed && $timelinePresenter->isWithinLocalDates($edition);
         $publicTimelineViews = $timelinePresenter->publicScenes($edition);
         $timelinePollingUrl = route('public.festivals.timeline', [$account->slug, $edition->slug]);
+        $festivalTicketSalesOpen = $edition->ticketSalesAreOpen();
         $festivalAdmissionOptions = $edition->admissionTypes->map(function ($type): array {
             $price = $type->currentPrice();
             $remainingQuantity = $type->remainingQuantity();
@@ -95,9 +96,7 @@ class FestivalPublicController extends Controller
         });
         $festivalSeatPickerAvailable = $edition->assigned_seating_enabled
             && filled($edition->seating_floors)
-            && in_array($edition->status, [FestivalEditionStatus::Published, FestivalEditionStatus::InProgress], true)
-            && $edition->cancelled_at === null
-            && $edition->ends_at->isFuture();
+            && $festivalTicketSalesOpen;
         $festivalPaymentSettings = $gateways->availableSettingsFor($account);
         $festivalGoogleEmailPrefillAvailable = $authAvailability->googleSetting() !== null;
         $telegramInstallation = $edition->series->telegramBotInstallation;
@@ -126,6 +125,7 @@ class FestivalPublicController extends Controller
             'timelineWithinDates',
             'timelinePollingUrl',
             'festivalAdmissionOptions',
+            'festivalTicketSalesOpen',
             'festivalSeatPickerAvailable',
             'festivalPaymentSettings',
             'festivalGoogleEmailPrefillAvailable',
@@ -363,9 +363,7 @@ class FestivalPublicController extends Controller
         $paymentDeadline = $order->payment_expires_at ?? $order->expires_at;
 
         return $order->status === FestivalTicketOrderStatus::Pending
-            && in_array($order->edition->status, [FestivalEditionStatus::Published, FestivalEditionStatus::InProgress], true)
-            && $order->edition->cancelled_at === null
-            && $order->edition->ends_at->isFuture()
+            && $order->edition->ticketSalesAreOpen()
             && ($paymentDeadline === null || $paymentDeadline->isFuture());
     }
 

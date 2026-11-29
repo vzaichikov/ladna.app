@@ -298,7 +298,7 @@ class FestivalSpecialistJudgingTest extends TestCase
             ->assertDontSee('<html', false);
 
         $this->assertFalse(Route::has('dashboard.accounts.festivals.judging.results.preview'));
-        $this->assertFalse(Route::has('dashboard.accounts.festivals.judging.results.publish'));
+        $this->assertTrue(Route::has('dashboard.accounts.festivals.judging.results.publish'));
         $this->assertDatabaseCount('festival_results', 0);
         $this->assertDatabaseHas('festival_criterion_scores', ['festival_rubric_criterion_id' => $criterion->id, 'score' => 8]);
         $this->assertDatabaseMissing('festival_activity_logs', ['subject_id' => $category->id, 'action' => 'results.published']);

@@ -270,7 +270,7 @@ class PublicStudioLandingTest extends TestCase
             ->assertSee('href="#location-south"', false);
     }
 
-    public function test_public_studio_landing_shows_only_current_account_upcoming_published_festivals_with_hero_images(): void
+    public function test_public_studio_landing_shows_only_current_account_listed_published_festivals_with_hero_images(): void
     {
         $account = Account::factory()->create([
             'default_language' => 'en',
@@ -319,6 +319,7 @@ class PublicStudioLandingTest extends TestCase
         FestivalEdition::factory()->published()->for($series)->create([
             'account_id' => $account->id,
             'title' => 'Past Studio Festival',
+            'show_on_studio_page' => true,
             'starts_at' => now()->subDays(2),
             'ends_at' => now()->subDay(),
         ]);
@@ -343,8 +344,9 @@ class PublicStudioLandingTest extends TestCase
             ->assertSee(route('public.festivals.index', $account->slug), false)
             ->assertSee(route('public.festivals.show', [$account->slug, $upcoming->slug]), false)
             ->assertSeeInOrder([$ongoing->title, $upcoming->title, 'Later Studio Festival 1'])
-            ->assertDontSee('Later Studio Festival 5')
-            ->assertDontSee('Past Studio Festival')
+            ->assertSee('Later Studio Festival 5')
+            ->assertSee('Past Studio Festival')
+            ->assertSee(__('app.ended'))
             ->assertDontSee('Draft Studio Festival')
             ->assertDontSee('Hidden Studio Festival')
             ->assertDontSee('Other Studio Festival');
@@ -362,6 +364,35 @@ class PublicStudioLandingTest extends TestCase
             ->assertDontSee('data-public-festivals-rail', false)
             ->assertDontSee(route('public.festivals.index', $disabledAccount->slug), false)
             ->assertDontSee('Disabled Studio Festival');
+    }
+
+    public function test_homepage_combines_events_and_festivals_by_time_with_eight_items_at_most(): void
+    {
+        $this->freezeTime();
+        $account = Account::factory()->create(['enable_festivals' => true]);
+        Location::factory()->for($account)->create();
+        $series = FestivalSeries::factory()->for($account)->create();
+        $ongoing = Event::factory()->published()->for($account)->create(['title' => 'Ongoing performance', 'starts_at' => now()->subHour(), 'ends_at' => now()->addHour()]);
+        $upcomingFestival = FestivalEdition::factory()->published()->for($series)->create(['account_id' => $account->id, 'show_on_studio_page' => true, 'title' => 'Tomorrow festival', 'starts_at' => now()->addDay(), 'ends_at' => now()->addDay()->addHours(3)]);
+        $upcoming = Event::factory()->published()->for($account)->create(['title' => 'Next week workshop', 'starts_at' => now()->addWeek(), 'ends_at' => now()->addWeek()->addHours(2)]);
+        $pastFestival = FestivalEdition::factory()->published()->for($series)->create(['account_id' => $account->id, 'show_on_studio_page' => true, 'status' => 'completed', 'title' => 'Yesterday festival', 'starts_at' => now()->subDay()->subHours(3), 'ends_at' => now()->subDay()]);
+        foreach (range(2, 8) as $days) {
+            Event::factory()->published()->for($account)->create(['title' => 'Past workshop '.$days, 'starts_at' => now()->subDays($days)->subHours(2), 'ends_at' => now()->subDays($days)]);
+        }
+        $response = $this->get(route('public.studio', $account->slug))->assertOk()
+            ->assertSeeInOrder([$ongoing->title, $upcomingFestival->title, $upcoming->title, $pastFestival->title, 'Past workshop 2', 'Past workshop 3', 'Past workshop 4', 'Past workshop 5'])
+            ->assertDontSee('Past workshop 6')->assertDontSee('Past workshop 7')->assertDontSee('Past workshop 8')
+            ->assertSee(__('app.ended'));
+        $response->assertViewHas('listings', fn ($listings): bool => $listings->count() === 8);
+    }
+
+    public function test_homepage_marks_completed_festival_as_ended_even_if_scheduled_end_is_in_future(): void
+    {
+        $account = Account::factory()->create(['enable_festivals' => true]);
+        Location::factory()->for($account)->create();
+        $series = FestivalSeries::factory()->for($account)->create();
+        $completed = FestivalEdition::factory()->published()->for($series)->create(['account_id' => $account->id, 'show_on_studio_page' => true, 'status' => 'completed', 'starts_at' => now()->subHour(), 'ends_at' => now()->addHour()]);
+        $this->get(route('public.studio', $account->slug))->assertOk()->assertSee($completed->title)->assertSee(__('app.ended'));
     }
 
     public function test_suspended_account_studio_landing_is_not_public(): void

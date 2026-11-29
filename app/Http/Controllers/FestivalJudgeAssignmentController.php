@@ -111,6 +111,9 @@ class FestivalJudgeAssignmentController extends Controller
             ]);
             $this->syncCategories($assignment, $account, $data['category_ids']);
             $this->syncSections($assignment, $account, $data['category_ids'], $data['section_ids'] ?? null);
+            if ($assignment->is_active) {
+                $this->invalidatePublishedResults($festivalEdition, $data['category_ids']);
+            }
         }, 3);
 
         return $this->redirect($account, $festivalEdition);
@@ -150,8 +153,8 @@ class FestivalJudgeAssignmentController extends Controller
             sort($newCategoryIds);
             sort($newSectionIds);
 
-            if ($oldCategoryIds !== $newCategoryIds || $oldSectionIds !== $newSectionIds) {
-                $this->invalidateAssignmentScores($assignment, $festivalEdition);
+            if ($assignment->wasChanged('is_active') || $oldCategoryIds !== $newCategoryIds || $oldSectionIds !== $newSectionIds) {
+                $this->invalidateAssignmentScores($assignment, $festivalEdition, $oldCategoryIds);
             }
         }, 3);
 
@@ -223,7 +226,8 @@ class FestivalJudgeAssignmentController extends Controller
         );
     }
 
-    private function invalidateAssignmentScores(FestivalJudgeAssignment $assignment, FestivalEdition $edition): void
+    /** @param list<int> $previousCategoryIds */
+    private function invalidateAssignmentScores(FestivalJudgeAssignment $assignment, FestivalEdition $edition, array $previousCategoryIds = []): void
     {
         $sheets = FestivalScoreSheet::query()->where('festival_judge_assignment_id', $assignment->id)->with('entry')->lockForUpdate()->get();
         $sheetIds = $sheets->modelKeys();
@@ -238,9 +242,17 @@ class FestivalJudgeAssignmentController extends Controller
             ]);
         }
 
-        $categoryIds = $sheets->pluck('entry.festival_category_id')->filter()->unique();
+        $categoryIds = $sheets->pluck('entry.festival_category_id')
+            ->merge($previousCategoryIds)
+            ->merge($assignment->categories()->pluck('festival_categories.id'))
+            ->filter()->unique()->values()->all();
+        $this->invalidatePublishedResults($edition, $categoryIds);
+    }
 
-        if ($categoryIds->isNotEmpty()) {
+    /** @param list<int|string> $categoryIds */
+    private function invalidatePublishedResults(FestivalEdition $edition, array $categoryIds): void
+    {
+        if ($categoryIds !== []) {
             FestivalResult::query()->whereIn(
                 'festival_entry_id',
                 $edition->entries()->select('id')->whereIn('festival_category_id', $categoryIds),
