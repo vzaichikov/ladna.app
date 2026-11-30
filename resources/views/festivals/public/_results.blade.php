@@ -30,13 +30,14 @@
                         @foreach ($winners as $winner)
                             @php
                                 $participants = $winner->entry->participants;
-                                $soloStageName = $participants->count() === 1 ? $publicStageName($participants->first()) : null;
+                                $velvetSolo = $useVelvetPublicLabels && $participants->count() === 1;
+                                $soloStageName = $velvetSolo ? $publicStageName($participants->first()) : null;
                             @endphp
                             <li class="flex items-start gap-3">
                                 <span class="flex size-10 shrink-0 items-center justify-center rounded-full border festival-border font-semibold festival-text" aria-label="{{ __('app.festival_result_rank') }} {{ $winner->rank }}">{{ $winner->rank }}</span>
                                 <div class="min-w-0 break-words">
                                     <p class="font-semibold festival-text">{{ $soloStageName ?? $winner->entry->entry_name }}</p>
-                                    @if ($soloStageName === null && $participants->isNotEmpty())
+                                    @if (! $velvetSolo && $participants->isNotEmpty())
                                         <p class="mt-1 text-sm festival-muted">{{ $participants->map($publicParticipantLabel)->join(', ') }}</p>
                                     @endif
                                 </div>
