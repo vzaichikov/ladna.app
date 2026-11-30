@@ -49,8 +49,31 @@ class FestivalPublicController extends Controller
         CustomerAuthAvailability $authAvailability,
     ): View {
         $account = $this->account($request, $accountSlug);
+        $useVelvetPublicLabels = $account->slug === 'charmpole'
+            && $editionSlug === 'charm-exotic-fest-velvet-night-autumn-2026';
+        $loadPublicParticipant = function ($query) use ($account, $useVelvetPublicLabels) {
+            $query->select(['festival_participants.id', 'first_name', 'last_name']);
+
+            if (! $useVelvetPublicLabels) {
+                return $query->addSelect('patronymic');
+            }
+
+            return $query->where('festival_participants.account_id', $account->id)
+                ->addSelect('festival_portal_user_id', 'is_profile_owner')
+                ->with(['portalUser' => fn ($users) => $users->where('account_id', $account->id)->select(['id', 'stage_name'])]);
+        };
+
         $edition = FestivalEdition::query()->whereBelongsTo($account)->published()->publiclyVisible()->where('slug', $editionSlug)
-            ->with(['series.telegramBotInstallation', 'sections' => fn ($query) => $query->where('visibility', 'public')->where('is_active', true), 'media' => fn ($query) => $query->where('is_active', true), 'admissionTypes' => fn ($query) => $query->availableForSale()->where('is_assigned_seating', false)->with('onlineStream'), 'results' => fn ($query) => $query->whereNotNull('published_at')->whereBetween('rank', [1, 3])->select(['id', 'festival_edition_id', 'festival_entry_id', 'rank']), 'results.entry:id,festival_category_id,entry_name', 'results.entry.category:id,name,sort_order', 'results.entry.participants:id,first_name,last_name,patronymic'])
+            ->with([
+                'series.telegramBotInstallation',
+                'sections' => fn ($query) => $query->where('visibility', 'public')->where('is_active', true),
+                'media' => fn ($query) => $query->where('is_active', true),
+                'admissionTypes' => fn ($query) => $query->availableForSale()->where('is_assigned_seating', false)->with('onlineStream'),
+                'results' => fn ($query) => $query->whereNotNull('published_at')->whereBetween('rank', [1, 3])->select(['id', 'festival_edition_id', 'festival_entry_id', 'rank']),
+                'results.entry:id,festival_category_id,entry_name',
+                'results.entry.category:id,name,sort_order',
+                'results.entry.participants' => $loadPublicParticipant,
+            ])
             ->withExists(['publicProgramSlots as has_public_program', 'results as has_published_results' => fn ($query) => $query->whereNotNull('published_at')])
             ->firstOrFail();
         $publicWinnerCategories = $edition->results->sortBy('rank')->groupBy('entry.festival_category_id')
@@ -60,10 +83,9 @@ class FestivalPublicController extends Controller
                 ->whereHas('result', fn ($query) => $query->whereNotNull('published_at')));
         $publicNominations = $edition->nominations()->where('account_id', $account->id)->where('is_active', true)
             ->whereHas('participants', $publishedParticipant)
-            ->with(['participants' => fn ($query) => $publishedParticipant($query)
-                ->select(['festival_participants.id', 'first_name', 'last_name', 'patronymic'])
+            ->with(['participants' => fn ($query) => $loadPublicParticipant($publishedParticipant($query))
                 ->orderBy('last_name')->orderBy('first_name')])
-            ->orderBy('sort_order')->orderBy('id')->get(['id', 'name']);
+            ->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'presented_by']);
         $landingTemplateKey = $landingRegistry->effectiveTemplateKey($edition, $account);
         $landingPaletteKey = $landingRegistry->effectivePaletteKey($edition);
         $landingTemplate = $landingRegistry->template($landingTemplateKey);
@@ -145,6 +167,7 @@ class FestivalPublicController extends Controller
             'festivalCheckoutPrefill',
             'publicWinnerCategories',
             'publicNominations',
+            'useVelvetPublicLabels',
         ));
     }
 
