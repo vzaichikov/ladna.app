@@ -54,7 +54,7 @@
                         <h4 class="text-lg font-semibold festival-text">{{ $nomination->name }}</h4>
                         @if ($useVelvetPublicLabels && filled($nomination->presented_by))
                             <p class="mt-1 text-xs festival-muted" data-festival-nomination-presenter>
-                                {{ __('app.festival_nomination_presented_by') }} — {{ $nomination->presented_by }}
+                                від {{ $nomination->presented_by }}
                             </p>
                         @endif
                         <ul class="mt-3 space-y-2 festival-muted">
