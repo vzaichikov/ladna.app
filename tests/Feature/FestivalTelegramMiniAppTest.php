@@ -498,7 +498,10 @@ class FestivalTelegramMiniAppTest extends TestCase
         ]);
         $category = FestivalCategory::factory()->for($edition)->create(['account_id' => $account->id]);
         $performer = FestivalPortalUser::factory()->for($account)->create();
-        $entries = FestivalEntry::factory()->for($category)->count(2)->create([
+        $entries = FestivalEntry::factory()->for($category)->count(2)->sequence(
+            ['entry_name' => 'Current stage name'],
+            ['entry_name' => 'Next stage name'],
+        )->create([
             'account_id' => $account->id,
             'festival_edition_id' => $edition->id,
             'festival_portal_user_id' => $performer->id,
@@ -551,7 +554,8 @@ class FestivalTelegramMiniAppTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('editions.0.status', FestivalEditionStatus::InProgress->value)
             ->assertJsonPath('editions.0.timeline.0.scene_name', 'Main stage')
-            ->assertJsonPath('editions.0.timeline.0.items.0.label', 'Current performance')
+            ->assertJsonPath('editions.0.timeline.0.items.0.label', 'Current stage name')
+            ->assertJsonPath('editions.0.timeline.0.next_label', 'Next stage name')
             ->assertJsonPath('editions.0.timeline.0.items.0.status', 'active')
             ->assertJsonPath('editions.0.timeline.0.items.0.category_number', 1)
             ->assertJsonPath('editions.0.timeline.0.items.1.category_number', 2)

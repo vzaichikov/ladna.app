@@ -1604,6 +1604,8 @@ return [
     'festival_view_full_results' => 'Переглянути повні результати',
     'festival_personal_results_private' => 'Ваші детальні оцінки та коментарі суддів доступні лише у вашому кабінеті.',
     'festival_results' => 'Результати',
+    'festival_public_results_copy' => 'Повна турнірна таблиця за категоріями',
+    'festival_result_points' => 'Бали',
     'festival_accepted_entry_usage_count' => '{0} немає допущених виступів|{1} :count допущений виступ|[2,4] :count допущені виступи|[5,*] :count допущених виступів',
     'festival_results_categories_empty' => 'Немає доступних категорій.',
     'festival_results_categories_empty_copy' => 'Додайте залікову категорію фестивалю, щоб бачити її поточні результати.',

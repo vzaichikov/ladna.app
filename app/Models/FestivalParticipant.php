@@ -38,6 +38,15 @@ class FestivalParticipant extends Model
         return collect([$this->last_name, $this->first_name, $this->patronymic])->filter()->join(' ');
     }
 
+    public function publicDisplayName(?string $entryName = null): string
+    {
+        $stageName = $this->is_profile_owner ? trim((string) $this->portalUser?->stage_name) : '';
+
+        return ! in_array($stageName, ['', '-', '–', '—'], true)
+            ? $stageName
+            : (filled($entryName) ? $entryName : $this->displayName());
+    }
+
     public function ageOn(CarbonInterface $date): ?int
     {
         return $this->date_of_birth === null ? null : (int) $this->date_of_birth->diffInYears($date);

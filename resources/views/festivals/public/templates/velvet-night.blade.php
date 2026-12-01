@@ -72,6 +72,12 @@
                 </div>
 
                 <div class="velvet-actions">
+                    @if ($edition->has_published_results)
+                        <a href="{{ route('public.festivals.results', [$account->slug, $edition->slug]) }}" class="velvet-button velvet-button-primary gap-2" data-festival-results-link>
+                            <x-ui.icon name="trophy" class="h-4 w-4" />
+                            {{ __('app.festival_results') }}
+                        </a>
+                    @endif
                     @if ($edition->registrationIsOpen())
                         <a href="{{ route('festival.login', $account->slug) }}" class="velvet-button velvet-button-primary">
                             {{ __('app.festival_apply') }}

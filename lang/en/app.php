@@ -1604,6 +1604,8 @@ return [
     'festival_view_full_results' => 'View full results',
     'festival_personal_results_private' => 'Your detailed scores and judge comments are visible only in your cabinet.',
     'festival_results' => 'Results',
+    'festival_public_results_copy' => 'Full standings by category',
+    'festival_result_points' => 'Points',
     'festival_accepted_entry_usage_count' => '{0} no accepted performances|{1} :count accepted performance|[2,*] :count accepted performances',
     'festival_results_categories_empty' => 'No categories available.',
     'festival_results_categories_empty_copy' => 'Add a scored Festival category to see its current results.',

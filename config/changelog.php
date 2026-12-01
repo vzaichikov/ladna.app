@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.197.0',
+                'date' => '2026-12-01',
+                'title' => 'Full Festival results',
+                'items' => [
+                    'Open full published Festival standings by category, with places, stage or team names and total points. Velvet Night puts Results first among its main actions.',
+                    'Public podiums and nominations use stage names without duplicating real names. Live programs show current performance names; personal participant details remain in their cabinets.',
+                ],
+                'meta' => 'Full Festival standings and public participant names.',
+            ],
+            [
                 'version' => '0.196.5',
                 'date' => '2026-11-29',
                 'title' => 'Clear Festival penalties',
@@ -1999,6 +2009,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.197.0',
+                'date' => '2026-12-01',
+                'title' => 'Повні результати фестивалю',
+                'items' => [
+                    'Переглядайте всі опубліковані результати за категоріями: місця, сценічні псевдоніми або назви команд і підсумкові бали. У Velvet Night кнопка «Результати» стоїть першою серед основних дій.',
+                    'Публічні призери й номінації показують сценічні псевдоніми без дублювання справжніх імен. Жива програма використовує поточні назви виступів, а особисті дані учасників залишаються в їхніх кабінетах.',
+                ],
+                'meta' => 'Повна турнірна таблиця та публічні імена учасників фестивалю.',
+            ],
             [
                 'version' => '0.196.5',
                 'date' => '2026-11-29',

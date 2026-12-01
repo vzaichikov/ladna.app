@@ -48,9 +48,9 @@ class FestivalPublishedResultVisibilityTest extends TestCase
         $response = $this->get(route('public.festivals.show', [$account->slug, $edition->slug]))->assertOk()
             ->assertSee('data-festival-public-results', false)
             ->assertSee($category->name)->assertSee($secondCategory->name)
-            ->assertSee('Public Winner')->assertSee('Tied Winner')->assertSee('Bronze Winner')
-            ->assertSee('Second Category Winner')->assertSee('PUBLIC-NOMINATION')->assertSee('Nomination Recipient');
-        foreach (['87.4321', 'SECRET-SHEET-COMMENT', 'SECRET-CRITERION-COMMENT', 'SECRET-PENALTY-REASON', 'PRIVATE-FOURTH-PERFORMANCE', 'UNPUBLISHED-PERFORMANCE', 'Unpublished Recipient', 'INACTIVE-NOMINATION', 'OTHER-EDITION-NOMINATION', 'PRIVATE-CRITERION'] as $privateText) {
+            ->assertSee('WINNING-PERFORMANCE')->assertSee('TIED-PERFORMANCE')->assertSee('THIRD-PERFORMANCE')
+            ->assertSee('SECOND-CATEGORY-PERFORMANCE')->assertSee('PUBLIC-NOMINATION')->assertSee('PRIVATE-FOURTH-PERFORMANCE');
+        foreach (['Public Winner', 'Tied Winner', 'Bronze Winner', 'Second Category Winner', 'Nomination Recipient', '87.4321', 'SECRET-SHEET-COMMENT', 'SECRET-CRITERION-COMMENT', 'SECRET-PENALTY-REASON', 'UNPUBLISHED-PERFORMANCE', 'Unpublished Recipient', 'INACTIVE-NOMINATION', 'OTHER-EDITION-NOMINATION', 'PRIVATE-CRITERION'] as $privateText) {
             $response->assertDontSee($privateText);
         }
     }

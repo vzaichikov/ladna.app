@@ -15,7 +15,7 @@ class FestivalTimelinePresenter
     /** @return array<string, mixed> */
     public function scene(FestivalTimeline $timeline, bool $public = false): array
     {
-        $timeline->loadMissing(['stage', 'edition', 'items.entry:id,festival_category_id', 'activeItem', 'lastFinishedItem']);
+        $timeline->loadMissing(['stage', 'edition', 'items.entry:id,festival_category_id,entry_name', 'activeItem', 'lastFinishedItem']);
         $items = $timeline->items
             ->when($public, fn (Collection $collection): Collection => $collection->where('is_enabled', true))
             ->values();
@@ -32,7 +32,7 @@ class FestivalTimelinePresenter
             'active_item_id' => $timeline->active_item_id,
             'last_finished_item_id' => $timeline->last_finished_item_id,
             'state' => $this->state($timeline),
-            'next_label' => $nextItem?->label,
+            'next_label' => $nextItem ? $this->label($nextItem, $public) : null,
             'next_category_number' => $numbers[$nextItem?->id] ?? null,
             'next_transition_iso' => $timeline->next_transition_at?->toISOString(),
             'next_transition_local' => $timeline->next_transition_at?->timezone($timeline->edition->timezone)->format('d.m.Y H:i:s'),
@@ -40,7 +40,7 @@ class FestivalTimelinePresenter
             'items' => $items->map(fn (FestivalTimelineItem $item): array => [
                 'model' => $item,
                 'id' => $item->id,
-                'label' => $item->label,
+                'label' => $this->label($item, $public),
                 'type' => $item->type->value,
                 'type_label' => __('app.festival_schedule_slot_type_'.$item->type->value),
                 'category_number' => $numbers[$item->id] ?? null,
@@ -62,7 +62,7 @@ class FestivalTimelinePresenter
     /** @return Collection<int, array<string, mixed>> */
     public function scenes(Collection $timelines, bool $public = false): Collection
     {
-        (new EloquentCollection($timelines->all()))->loadMissing('items.entry:id,festival_category_id');
+        (new EloquentCollection($timelines->all()))->loadMissing('items.entry:id,festival_category_id,entry_name');
 
         return $timelines
             ->sortBy(fn (FestivalTimeline $timeline): string => sprintf('%010d:%020d', $timeline->stage->sort_order, $timeline->id))
@@ -115,6 +115,13 @@ class FestivalTimelinePresenter
         }
 
         return $timeline->active_item_id ? 'active' : 'waiting';
+    }
+
+    private function label(FestivalTimelineItem $item, bool $public): string
+    {
+        return $public && $item->festival_entry_id !== null
+            ? ($item->entry?->entry_name ?? $item->label)
+            : $item->label;
     }
 
     private function itemStatus(FestivalTimeline $timeline, FestivalTimelineItem $item): string

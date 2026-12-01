@@ -51,15 +51,9 @@ class FestivalPublicController extends Controller
         $account = $this->account($request, $accountSlug);
         $useVelvetPublicLabels = $account->slug === 'charmpole'
             && $editionSlug === 'charm-exotic-fest-velvet-night-autumn-2026';
-        $loadPublicParticipant = function ($query) use ($account, $useVelvetPublicLabels) {
-            $query->select(['festival_participants.id', 'first_name', 'last_name']);
-
-            if (! $useVelvetPublicLabels) {
-                return $query->addSelect('patronymic');
-            }
-
+        $loadPublicParticipant = function ($query) use ($account) {
             return $query->where('festival_participants.account_id', $account->id)
-                ->addSelect('festival_portal_user_id', 'is_profile_owner')
+                ->select(['festival_participants.id', 'first_name', 'last_name', 'patronymic', 'festival_portal_user_id', 'is_profile_owner'])
                 ->with(['portalUser' => fn ($users) => $users->where('account_id', $account->id)->select(['id', 'stage_name'])]);
         };
 
@@ -84,6 +78,14 @@ class FestivalPublicController extends Controller
         $publicNominations = $edition->nominations()->where('account_id', $account->id)->where('is_active', true)
             ->whereHas('participants', $publishedParticipant)
             ->with(['participants' => fn ($query) => $loadPublicParticipant($publishedParticipant($query))
+                ->with([
+                    'entries' => fn ($query) => $query->where('festival_entries.account_id', $account->id)
+                        ->where('festival_edition_id', $edition->id)
+                        ->whereHas('result', fn ($query) => $query->whereNotNull('published_at'))
+                        ->has('participants', '=', 1)
+                        ->orderBy('festival_entries.id')
+                        ->select(['festival_entries.id', 'entry_name']),
+                ])
                 ->orderBy('last_name')->orderBy('first_name')])
             ->orderBy('sort_order')->orderBy('id')->get(['id', 'name', 'presented_by']);
         $landingTemplateKey = $landingRegistry->effectiveTemplateKey($edition, $account);
@@ -169,6 +171,48 @@ class FestivalPublicController extends Controller
             'publicNominations',
             'useVelvetPublicLabels',
         ));
+    }
+
+    public function results(Request $request, string $accountSlug, string $editionSlug, FestivalLandingRegistry $landingRegistry): View
+    {
+        $account = $this->account($request, $accountSlug);
+        $useVelvetPublicLabels = $account->slug === 'charmpole'
+            && $editionSlug === 'charm-exotic-fest-velvet-night-autumn-2026';
+        $edition = FestivalEdition::query()->whereBelongsTo($account)->published()->publiclyVisible()
+            ->where('slug', $editionSlug)
+            ->with([
+                'results' => fn ($query) => $query->whereNotNull('published_at')->orderBy('rank')->orderBy('id')
+                    ->select(['id', 'festival_edition_id', 'festival_entry_id', 'rank', 'total_score']),
+                'results.entry:id,festival_category_id,entry_name',
+                'results.entry.category:id,name,sort_order',
+            ])->when($useVelvetPublicLabels, fn ($query) => $query->with([
+                'results.entry.participants' => fn ($query) => $query->where('festival_participants.account_id', $account->id)
+                    ->select(['festival_participants.id', 'festival_portal_user_id', 'is_profile_owner'])
+                    ->with(['portalUser' => fn ($query) => $query->where('account_id', $account->id)->select(['id', 'stage_name'])]),
+            ]))->firstOrFail();
+        $publicEntryNames = $edition->results->mapWithKeys(function ($result) use ($useVelvetPublicLabels): array {
+            $entry = $result->entry;
+            $participant = $useVelvetPublicLabels && $entry->participants->count() === 1 ? $entry->participants->first() : null;
+            $stageName = $participant?->is_profile_owner ? trim((string) $participant->portalUser?->stage_name) : '';
+
+            return [$entry->id => match ($stageName) {
+                'Marsianka' => 'Марсіанка',
+                '', '-', '–', '—' => $entry->entry_name,
+                default => $stageName,
+            }];
+        });
+        $resultCategories = $edition->results->groupBy('entry.festival_category_id')
+            ->sortBy(fn ($results): string => sprintf('%010d:%020d', $results->first()->entry->category->sort_order, $results->first()->entry->festival_category_id));
+        $activeCategoryId = $resultCategories->has($request->integer('category'))
+            ? $request->integer('category')
+            : $resultCategories->keys()->first();
+        $activeResults = $resultCategories->get($activeCategoryId, collect());
+
+        return view('festivals.public.results', [
+            ...compact('account', 'edition', 'resultCategories', 'activeCategoryId', 'activeResults', 'publicEntryNames'),
+            'landingTemplateKey' => $landingRegistry->effectiveTemplateKey($edition, $account),
+            'landingPaletteKey' => $landingRegistry->effectivePaletteKey($edition),
+        ]);
     }
 
     public function program(

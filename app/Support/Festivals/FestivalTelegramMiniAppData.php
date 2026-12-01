@@ -374,7 +374,7 @@ class FestivalTelegramMiniAppData
             ->whereIn('festival_edition_id', $editionIds)
             ->whereNotNull('started_at')
             ->whereHas('stage', fn ($query) => $query->where('is_active', true))
-            ->with(['stage', 'edition', 'items.entry:id,festival_category_id', 'activeItem', 'lastFinishedItem'])
+            ->with(['stage', 'edition', 'items.entry:id,festival_category_id,entry_name', 'activeItem', 'lastFinishedItem'])
             ->get();
 
         return $timelines

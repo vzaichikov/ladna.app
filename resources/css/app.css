@@ -426,6 +426,40 @@
         margin-inline: auto;
     }
 
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-page {
+        background:
+            radial-gradient(ellipse at top right, color-mix(in srgb, var(--festival-primary) 10%, transparent), transparent 42rem),
+            var(--festival-page);
+    }
+
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-title {
+        font-family: Georgia, 'Times New Roman', serif;
+        font-weight: 400;
+        letter-spacing: -0.035em;
+    }
+
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-category {
+        text-decoration: none;
+        transition: background-color 180ms ease, border-color 180ms ease;
+    }
+
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-category:hover {
+        border-color: var(--festival-accent);
+    }
+
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-podium {
+        background: color-mix(in srgb, var(--festival-accent) 7%, var(--festival-surface));
+    }
+
+    .festival-theme[data-festival-template='velvet_night'] .festival-results-podium td:first-child {
+        color: var(--festival-accent);
+    }
+
+    .festival-theme[data-festival-template='velvet_night']:has(.festival-results-page) .festival-footer [data-public-studio-footer-identity],
+    .festival-theme[data-festival-template='velvet_night']:has(.festival-results-page) .festival-footer [data-public-studio-footer-name] {
+        color: var(--festival-text);
+    }
+
     .festival-theme[data-festival-template='velvet_night'] .velvet-hero {
         position: relative;
         min-height: 51rem;
