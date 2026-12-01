@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\CustomerClassPassStatus;
 use Database\Factories\CustomerClassPassFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['account_id', 'customer_id', 'class_pass_plan_id', 'code', 'source', 'issued_location_id', 'is_paid', 'issued_by_actor_user_id', 'issued_by_actor_trainer_id', 'issued_by_actor_name', 'issued_by_actor_email', 'issued_by_actor_role', 'status', 'plan_name', 'plan_slug', 'price_cents', 'paid_amount_cents', 'currency', 'sessions_count', 'validity_days', 'total_validity_days', 'available_from_time', 'available_until_time', 'allows_any_time', 'any_time_addon_price_cents', 'reserved_sessions_count', 'used_sessions_count', 'purchased_at', 'opened_at', 'expires_at', 'usable_until_at', 'closed_at', 'frozen_at', 'is_active'])]
+#[Fillable(['account_id', 'customer_id', 'class_pass_plan_id', 'code', 'source', 'issued_location_id', 'is_paid', 'issued_by_actor_user_id', 'issued_by_actor_trainer_id', 'issued_by_actor_name', 'issued_by_actor_email', 'issued_by_actor_role', 'status', 'plan_name', 'plan_slug', 'price_cents', 'paid_amount_cents', 'currency', 'sessions_count', 'validity_days', 'total_validity_days', 'available_from_time', 'available_until_time', 'allows_any_time', 'any_time_addon_price_cents', 'reserved_sessions_count', 'used_sessions_count', 'purchased_at', 'opened_at', 'expires_at', 'usable_until_at', 'closed_at', 'frozen_at', 'is_active', 'studio_promo_code_id', 'promo_code', 'discount_cents', 'promo_email_hash', 'promo_phone_hash'])]
+#[Hidden(['promo_email_hash', 'promo_phone_hash'])]
 class CustomerClassPass extends Model
 {
     /** @use HasFactory<CustomerClassPassFactory> */
@@ -25,6 +27,7 @@ class CustomerClassPass extends Model
         'status' => 'active',
         'currency' => 'UAH',
         'paid_amount_cents' => 0,
+        'discount_cents' => 0,
         'total_validity_days' => 180,
         'allows_any_time' => false,
         'reserved_sessions_count' => 0,
@@ -47,6 +50,7 @@ class CustomerClassPass extends Model
             'frozen_at' => 'datetime',
             'is_paid' => 'boolean',
             'paid_amount_cents' => 'integer',
+            'discount_cents' => 'integer',
             'allows_any_time' => 'boolean',
             'any_time_addon_price_cents' => 'integer',
             'is_active' => 'boolean',
@@ -90,7 +94,7 @@ class CustomerClassPass extends Model
                         ->whereColumn('customer_class_passes.paid_amount_cents', '<', 'customer_purchase_items.amount_cents'))
                     ->orWhere(fn (Builder $query): Builder => $query
                         ->whereDoesntHave('purchaseItem')
-                        ->whereColumn('paid_amount_cents', '<', 'price_cents'));
+                        ->whereRaw('paid_amount_cents < price_cents - discount_cents'));
             });
     }
 
@@ -112,6 +116,11 @@ class CustomerClassPass extends Model
     public function classPassPlan(): BelongsTo
     {
         return $this->belongsTo(ClassPassPlan::class);
+    }
+
+    public function studioPromoCode(): BelongsTo
+    {
+        return $this->belongsTo(StudioPromoCode::class);
     }
 
     public function issuedLocation(): BelongsTo
@@ -158,7 +167,7 @@ class CustomerClassPass extends Model
     {
         $this->loadMissing('purchaseItem');
 
-        return max(0, (int) ($this->purchaseItem?->amount_cents ?? $this->price_cents));
+        return max(0, (int) ($this->purchaseItem?->amount_cents ?? ($this->price_cents - $this->discount_cents)));
     }
 
     public function remainingPaymentCents(): int

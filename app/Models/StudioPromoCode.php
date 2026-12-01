@@ -64,4 +64,9 @@ class StudioPromoCode extends Model
     {
         return $this->hasMany(CustomerPurchase::class);
     }
+
+    public function customerClassPasses(): HasMany
+    {
+        return $this->hasMany(CustomerClassPass::class);
+    }
 }

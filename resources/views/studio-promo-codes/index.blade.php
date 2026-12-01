@@ -67,7 +67,7 @@
                     <div>{{ $endsAt->format('d.m.Y H:i') }}</div>
                 </div>
                 <div class="text-sm text-slate-600">
-                    <div>{{ __('app.promo_code_uses') }}: {{ $promoCode->uses_count }} / {{ $promoCode->max_total_uses ?? '∞' }}</div>
+                    <div>{{ __('app.promo_code_uses') }}: {{ $promoCode->uses_count + $promoCode->customer_class_passes_count }} / {{ $promoCode->max_total_uses ?? '∞' }}</div>
                     <div>{{ __('app.promo_code_per_customer') }}: {{ $promoCode->max_uses_per_identity ?? '∞' }}</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 lg:justify-end">
@@ -75,7 +75,7 @@
                         {{ $promoCode->is_active ? __('app.active') : __('app.inactive') }}
                     </span>
                     <x-ui.action-button :href="route('dashboard.accounts.promo-codes.edit', [$account, $promoCode])" icon="edit" :label="__('app.edit')" />
-                    @if ($promoCode->customer_purchases_count === 0)
+                    @if ($promoCode->customer_purchases_count === 0 && $promoCode->customer_class_passes_count === 0)
                         <form method="POST" action="{{ route('dashboard.accounts.promo-codes.destroy', [$account, $promoCode]) }}" data-confirm-delete>
                             @csrf
                             @method('DELETE')

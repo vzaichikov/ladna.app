@@ -6,6 +6,7 @@ use App\Enums\PromoCodeDiscountType;
 use App\Models\Account;
 use App\Models\ClassPassPlan;
 use App\Models\Customer;
+use App\Models\CustomerClassPass;
 use App\Models\CustomerPurchase;
 use App\Models\StudioPromoCode;
 use Illuminate\Database\Eloquent\Builder;
@@ -100,26 +101,31 @@ class StudioPromoCodeService
         $usageQuery = CustomerPurchase::query()
             ->whereBelongsTo($promoCode, 'studioPromoCode')
             ->reservingPromotionUse();
+        $manualUsageQuery = CustomerClassPass::query()
+            ->whereBelongsTo($promoCode, 'studioPromoCode');
 
-        if ($promoCode->max_total_uses !== null && $this->usageLimitReached(clone $usageQuery, $promoCode->max_total_uses, $lockForUpdate)) {
+        if ($promoCode->max_total_uses !== null && $this->usageLimitReached([clone $usageQuery, clone $manualUsageQuery], $promoCode->max_total_uses, $lockForUpdate)) {
             $this->invalid(__('app.promo_code_total_limit_reached'));
         }
 
         if ($promoCode->max_uses_per_identity !== null) {
-            $identityUsageQuery = (clone $usageQuery)
-                ->where(function (Builder $query) use ($customer, $emailHash, $phoneHash): void {
-                    $query->where('customer_id', $customer->id);
+            $identityFilter = function (Builder $query) use ($customer, $emailHash, $phoneHash): void {
+                $query->where('customer_id', $customer->id);
 
-                    if ($emailHash) {
-                        $query->orWhere('promo_email_hash', $emailHash);
-                    }
+                if ($emailHash) {
+                    $query->orWhere('promo_email_hash', $emailHash);
+                }
 
-                    if ($phoneHash) {
-                        $query->orWhere('promo_phone_hash', $phoneHash);
-                    }
-                });
+                if ($phoneHash) {
+                    $query->orWhere('promo_phone_hash', $phoneHash);
+                }
+            };
+            $identityUsageQueries = [
+                (clone $usageQuery)->where($identityFilter),
+                (clone $manualUsageQuery)->where($identityFilter),
+            ];
 
-            if ($this->usageLimitReached($identityUsageQuery, $promoCode->max_uses_per_identity, $lockForUpdate)) {
+            if ($this->usageLimitReached($identityUsageQueries, $promoCode->max_uses_per_identity, $lockForUpdate)) {
                 $this->invalid(__('app.promo_code_identity_limit_reached'));
             }
         }
@@ -158,14 +164,24 @@ class StudioPromoCodeService
 
     /**
      * Locked checkouts need current reads so transaction snapshots cannot hide another checkout's reserved use.
+     *
+     * @param  list<Builder>  $queries
      */
-    private function usageLimitReached(Builder $query, int $limit, bool $lockForUpdate): bool
+    private function usageLimitReached(array $queries, int $limit, bool $lockForUpdate): bool
     {
-        if (! $lockForUpdate) {
-            return $query->count() >= $limit;
+        $uses = 0;
+
+        foreach ($queries as $query) {
+            $uses += $lockForUpdate
+                ? $query->limit($limit)->lockForUpdate()->get(['id'])->count()
+                : $query->count();
+
+            if ($uses >= $limit) {
+                return true;
+            }
         }
 
-        return $query->limit($limit)->lockForUpdate()->get(['id'])->count() >= $limit;
+        return false;
     }
 
     private function invalid(string $message): never

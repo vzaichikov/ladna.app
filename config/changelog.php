@@ -20,6 +20,16 @@ return [
     'releases' => [
         'en' => [
             [
+                'version' => '0.198.0',
+                'date' => '2026-12-01',
+                'title' => 'Promotion codes for manually issued class passes',
+                'items' => [
+                    'Apply an existing promotion code when issuing a class pass from a customer card, and preview the discount and final price before issuing it.',
+                    'Cash records contain the amount actually received. Full and partial payments, outstanding balances and subsequent installments use the discounted price, with shared promotion-code usage limits.',
+                ],
+                'meta' => 'Manual class-pass promotion codes and discounted payment balances.',
+            ],
+            [
                 'version' => '0.197.0',
                 'date' => '2026-12-01',
                 'title' => 'Full Festival results',
@@ -2009,6 +2019,16 @@ return [
             ],
         ],
         'uk' => [
+            [
+                'version' => '0.198.0',
+                'date' => '2026-12-01',
+                'title' => 'Промокоди при ручній видачі абонемента',
+                'items' => [
+                    'Застосовуйте наявний промокод під час ручної видачі абонемента з картки клієнта та перевіряйте знижку й підсумкову вартість перед видачею.',
+                    'У касу потрапляє фактично отримана сума. Повна й часткова оплата, залишок боргу та наступні доплати враховують знижку, а ліміти використань промокоду залишаються спільними.',
+                ],
+                'meta' => 'Промокоди при ручній видачі та оплата абонементів зі знижкою.',
+            ],
             [
                 'version' => '0.197.0',
                 'date' => '2026-12-01',

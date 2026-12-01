@@ -48,6 +48,7 @@ class StoreCustomerClassPassRequest extends FormRequest
             ],
             'is_paid' => ['nullable', 'boolean'],
             'paid_amount' => ['nullable', 'numeric', 'min:0', 'max:999999.99', 'regex:/^\d+(\.\d{1,2})?$/'],
+            'promo_code' => ['nullable', 'string', 'min:3', 'max:64'],
             'override_trial_eligibility' => ['nullable', 'boolean'],
             'trial_eligibility_override_reason' => [
                 Rule::requiredIf(fn (): bool => $this->boolean('override_trial_eligibility')),

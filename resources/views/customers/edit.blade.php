@@ -97,6 +97,7 @@
                         action="{{ route('dashboard.accounts.customers.class-passes.store', [$account, $customer]) }}"
                         class="mt-4 space-y-4"
                         data-trial-override-form
+                        data-promo-quote-url="{{ route('dashboard.accounts.customers.class-passes.promo-code.quote', [$account, $customer]) }}"
                         data-confirm-action
                         data-confirm-title="{{ __('app.confirm_issue_class_pass_title') }}"
                         data-confirm-body="{{ __('app.confirm_issue_class_pass_body') }}"
@@ -180,6 +181,21 @@
                             </label>
                         @endif
                         <input type="hidden" name="is_paid" value="0">
+                        <x-ui.promo-code-field id="manual-class-pass-promo-code" :submit-input="true" />
+                        <dl class="hidden grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm" data-promo-summary aria-live="polite">
+                            <div data-promo-subtotal-row>
+                                <dt class="text-slate-500">{{ __('app.subtotal') }}</dt>
+                                <dd class="mt-1 font-semibold tabular-nums" data-promo-subtotal>—</dd>
+                            </div>
+                            <div data-promo-discount-row>
+                                <dt class="text-slate-500">{{ __('app.promo_code_discount') }}</dt>
+                                <dd class="mt-1 font-semibold tabular-nums text-emerald-700" data-promo-discount>—</dd>
+                            </div>
+                            <div class="col-span-2 border-t border-stone-200 pt-3">
+                                <dt class="text-slate-500">{{ __('app.class_pass_payable_amount') }}</dt>
+                                <dd class="mt-1 text-lg font-semibold tabular-nums" data-promo-total>—</dd>
+                            </div>
+                        </dl>
                         <label class="block">
                             <span class="crm-label">{{ __('app.class_pass_paid_today') }}</span>
                             <input name="paid_amount" value="{{ old('paid_amount') }}" inputmode="decimal" placeholder="{{ $formatMoneyInput(0) }}" class="crm-field">
@@ -288,6 +304,12 @@
                                 <div>
                                     <div class="font-semibold text-slate-950">{{ $customerClassPass->plan_name }}</div>
                                     <div class="mt-1 text-sm text-slate-500">{{ $customerClassPass->code }} · {{ $formatMoney($customerClassPass->price_cents, $customerClassPass->currency) }}</div>
+                                    @if ($customerClassPass->promo_code)
+                                        <div class="mt-1 text-xs text-slate-500">
+                                            {{ __('app.promo_code') }}: {{ $customerClassPass->promo_code }} ·
+                                            {{ __('app.class_pass_payable_amount') }}: {{ $formatMoney($customerClassPass->payableAmountCents(), $customerClassPass->currency) }}
+                                        </div>
+                                    @endif
                                     @if ($customerClassPass->isPartiallyPaid())
                                         <div class="mt-1 text-xs font-semibold text-amber-700">
                                             {{ __('app.class_pass_paid_amount') }}: {{ $formatMoney($customerClassPass->paidAmountCents(), $customerClassPass->currency) }} ·

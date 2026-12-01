@@ -86,6 +86,8 @@ Route::delete('accounts/{account}/website-leads/{websiteLead}', [WebsiteLeadCont
     ->name('accounts.website-leads.destroy');
 Route::post('accounts/{account}/customers/{customer}/class-passes', [CustomerClassPassController::class, 'store'])
     ->name('accounts.customers.class-passes.store');
+Route::post('accounts/{account}/customers/{customer}/class-passes/promo-code/quote', [CustomerClassPassController::class, 'quotePromotion'])
+    ->name('accounts.customers.class-passes.promo-code.quote');
 Route::post('accounts/{account}/customers/{customer}/class-passes/backfill', [CustomerClassPassController::class, 'backfill'])
     ->name('accounts.customers.class-passes.backfill');
 Route::get('accounts/{account}/customers/search', CustomerSearchController::class)

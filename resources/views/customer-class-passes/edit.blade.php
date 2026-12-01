@@ -123,6 +123,9 @@
                     <div class="rounded-lg border border-stone-200 bg-stone-50 px-3 py-2 text-sm">
                         <div class="text-xs font-semibold uppercase text-slate-500">{{ __('app.class_pass_price') }}</div>
                         <div class="mt-1 font-semibold text-slate-950">{{ $formatMoney($customerClassPass->price_cents, $customerClassPass->currency) }}</div>
+                        @if ($customerClassPass->promo_code)
+                            <div class="mt-1 text-xs text-slate-500">{{ __('app.promo_code') }}: {{ $customerClassPass->promo_code }}</div>
+                        @endif
                         @if ($customerClassPass->payableAmountCents() !== (int) $customerClassPass->price_cents)
                             <div class="mt-1 text-xs text-slate-500">{{ __('app.class_pass_payable_amount') }}: {{ $formatMoney($customerClassPass->payableAmountCents(), $customerClassPass->currency) }}</div>
                         @endif

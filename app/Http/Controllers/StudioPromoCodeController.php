@@ -29,6 +29,7 @@ class StudioPromoCodeController extends Controller
             ->withCount([
                 'classPassPlans',
                 'customerPurchases',
+                'customerClassPasses',
                 'customerPurchases as uses_count' => fn (Builder $query): Builder => $query->reservingPromotionUse(),
             ])
             ->when($query !== '', fn (Builder $builder): Builder => $builder->where(fn (Builder $builder): Builder => $builder
@@ -107,7 +108,7 @@ class StudioPromoCodeController extends Controller
         DB::transaction(function () use ($studioPromoCode): void {
             $lockedPromoCode = StudioPromoCode::query()->whereKey($studioPromoCode->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($lockedPromoCode->customerPurchases()->exists()) {
+            if ($lockedPromoCode->customerPurchases()->exists() || $lockedPromoCode->customerClassPasses()->exists()) {
                 throw ValidationException::withMessages(['promo_code' => __('app.promo_code_delete_history_block')]);
             }
 

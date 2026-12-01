@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\ActorSnapshot;
 use App\Support\ClassPassCodeGenerator;
 use App\Support\Mail\TransactionalMailDispatcher;
+use App\Support\Promotions\StudioPromoCodeService;
 use App\Support\ScheduleKindRegistry;
 use App\Support\TrialClassPassEligibility;
 use Illuminate\Support\Carbon;
@@ -28,6 +29,7 @@ class IssueCustomerClassPass
         private readonly ReconcileUnreservedCustomerBookingsForIssuedClassPass $reconcileUnreservedCustomerBookingsForIssuedClassPass,
         private readonly RecordManualCustomerClassPassPayment $recordManualCustomerClassPassPayment,
         private readonly TrialClassPassEligibility $trialClassPassEligibility,
+        private readonly StudioPromoCodeService $promoCodes,
     ) {}
 
     /**
@@ -48,6 +50,7 @@ class IssueCustomerClassPass
         ?Carbon $trialEligibilityAsOf = null,
         ?CustomerPurchase $trialEligibilityOverridePurchase = null,
         bool $notify = true,
+        ?string $promoCode = null,
     ): CustomerClassPass {
         if ($customer->account_id !== $account->id || $classPassPlan->account_id !== $account->id) {
             abort(404);
@@ -103,21 +106,8 @@ class IssueCustomerClassPass
         $purchasedAt ??= now();
         $totalValidityDays = (int) ($snapshot['total_validity_days'] ?? $classPassPlan->total_validity_days);
         $priceCents = (int) ($snapshot['price_cents'] ?? $classPassPlan->price_cents);
-        $paidAmountCents = match (true) {
-            $source === 'online_payment' => $priceCents,
-            $isPaid => $priceCents,
-            $paidAmountCents !== null => min(max(0, $paidAmountCents), $priceCents),
-            default => 0,
-        };
-        $isPaid = $priceCents <= 0 || $paidAmountCents >= $priceCents;
 
-        if ($source === 'manual' && $paidAmountCents > 0 && ! $issuedLocation) {
-            throw ValidationException::withMessages([
-                'issued_location_id' => __('app.class_pass_payment_location_required'),
-            ]);
-        }
-
-        $classPass = DB::transaction(function () use ($account, $customer, $classPassPlan, $source, $issuedBy, $issuedLocation, $isPaid, $paidAmountCents, $priceCents, $snapshot, $purchasedAt, $totalValidityDays, $trialEligibilityOverrideReason, $usesTrialEligibilityOverride, $trialEligibilityOverridePurchase): CustomerClassPass {
+        $classPass = DB::transaction(function () use ($account, $customer, $classPassPlan, $source, $issuedBy, $issuedLocation, $isPaid, $paidAmountCents, $priceCents, $snapshot, $purchasedAt, $totalValidityDays, $trialEligibilityOverrideReason, $usesTrialEligibilityOverride, $trialEligibilityOverridePurchase, $promoCode): CustomerClassPass {
             if ($usesTrialEligibilityOverride) {
                 Customer::query()
                     ->whereBelongsTo($account)
@@ -146,13 +136,39 @@ class IssueCustomerClassPass
                 );
             }
 
+            $promotion = filled($promoCode)
+                ? $this->promoCodes->quote($account, $classPassPlan, $customer, $promoCode, true)
+                : null;
+            $discountCents = $promotion ? $promotion['quote']->discountCents : 0;
+            $payableCents = max(0, $priceCents - $discountCents);
+
+            if ($promotion && ! $isPaid && $paidAmountCents > $payableCents) {
+                throw ValidationException::withMessages(['paid_amount' => __('app.class_pass_payment_amount_too_high')]);
+            }
+
+            $paidAmountCents = match (true) {
+                $source === 'online_payment', $isPaid => $payableCents,
+                $paidAmountCents !== null => min(max(0, $paidAmountCents), $payableCents),
+                default => 0,
+            };
+            $isPaid = $payableCents <= 0 || $paidAmountCents >= $payableCents;
+
+            if ($source === 'manual' && $paidAmountCents > 0 && ! $issuedLocation) {
+                throw ValidationException::withMessages(['issued_location_id' => __('app.class_pass_payment_location_required')]);
+            }
+
             $classPass = $account->customerClassPasses()->create([
                 'customer_id' => $customer->id,
                 'class_pass_plan_id' => $classPassPlan->id,
                 'code' => $this->codeGenerator->unique(),
                 'source' => $source,
                 'issued_location_id' => $issuedLocation?->id,
-                'is_paid' => $source === 'manual' ? $priceCents <= 0 : $isPaid,
+                'is_paid' => $source === 'manual' ? $payableCents <= 0 : $isPaid,
+                'studio_promo_code_id' => $promotion ? $promotion['promoCode']->id : null,
+                'promo_code' => $promotion ? $promotion['promoCode']->code : null,
+                'discount_cents' => $discountCents,
+                'promo_email_hash' => $promotion['emailHash'] ?? null,
+                'promo_phone_hash' => $promotion['phoneHash'] ?? null,
                 ...$this->actorSnapshot->prefixed($account, $issuedBy, 'issued_by_actor'),
                 'status' => 'active',
                 'plan_name' => $snapshot['plan_name'] ?? $classPassPlan->name,

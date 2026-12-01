@@ -1,6 +1,7 @@
 @props([
     'id' => 'promo-code',
     'festival' => false,
+    'submitInput' => false,
 ])
 
 @php
@@ -22,13 +23,14 @@
     <div class="mt-2 flex flex-col gap-2 sm:flex-row">
         <input
             id="{{ $id }}"
+            @if ($submitInput) name="promo_code" @endif
             value="{{ $savedPromoCode }}"
             maxlength="64"
             autocomplete="off"
             class="crm-field font-mono uppercase"
             data-promo-code-input
         >
-        <input type="hidden" name="promo_code" value="{{ $savedPromoCode }}" data-promo-code-hidden>
+        <input type="hidden" @if (! $submitInput) name="promo_code" @endif value="{{ $savedPromoCode }}" data-promo-code-hidden>
         <x-ui.button type="button" variant="secondary" data-promo-code-apply>{{ __('app.apply') }}</x-ui.button>
         <x-ui.button type="button" variant="secondary" class="!hidden" data-promo-code-remove>{{ __('app.remove') }}</x-ui.button>
     </div>

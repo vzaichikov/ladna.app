@@ -159,6 +159,7 @@ class CustomerBookingLedgerInvestigation
                 'status',
                 'plan_name',
                 'price_cents',
+                'discount_cents',
                 'paid_amount_cents',
                 'currency',
                 'is_paid',
@@ -175,7 +176,7 @@ class CustomerBookingLedgerInvestigation
                 'updated_at',
             ])
             ->orderByRaw(
-                'CASE WHEN is_paid = 0 AND status != ? AND paid_amount_cents < price_cents THEN 0 ELSE 1 END',
+                'CASE WHEN is_paid = 0 AND status != ? AND paid_amount_cents < price_cents - discount_cents THEN 0 ELSE 1 END',
                 [CustomerClassPassStatus::Cancelled->value],
             )
             ->orderByDesc('purchased_at')

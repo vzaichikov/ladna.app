@@ -12,6 +12,7 @@ use App\Actions\RecordManualCustomerClassPassPayment;
 use App\Actions\UnfreezeCustomerClassPass;
 use App\Enums\CustomerClassPassReservationStatus;
 use App\Enums\CustomerClassPassStatus;
+use App\Http\Requests\QuoteCustomerClassPassPromoCodeRequest;
 use App\Http\Requests\StoreCustomerClassPassAdjustmentRequest;
 use App\Http\Requests\StoreCustomerClassPassPaymentRequest;
 use App\Http\Requests\StoreCustomerClassPassRequest;
@@ -20,8 +21,10 @@ use App\Http\Requests\UpdateCustomerClassPassRequest;
 use App\Models\Account;
 use App\Models\Customer;
 use App\Models\CustomerClassPass;
+use App\Support\Promotions\StudioPromoCodeService;
 use App\Support\ScheduleKindRegistry;
 use App\Support\WorkingLocationContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -112,6 +115,7 @@ class CustomerClassPassController extends Controller
             issuedLocation: $issuedLocation,
             isPaid: $request->boolean('is_paid'),
             paidAmountCents: $request->paidAmountCents(),
+            promoCode: $request->validated('promo_code'),
             trialEligibilityOverrideReason: $request->boolean('override_trial_eligibility')
                 ? (string) $request->validated('trial_eligibility_override_reason')
                 : null,
@@ -119,6 +123,29 @@ class CustomerClassPassController extends Controller
 
         return redirect()->route('dashboard.accounts.customers.edit', [$account, $customer])
             ->with('status', __('app.customer_class_pass_issued'));
+    }
+
+    public function quotePromotion(
+        QuoteCustomerClassPassPromoCodeRequest $request,
+        Account $account,
+        Customer $customer,
+        StudioPromoCodeService $promoCodes,
+    ): JsonResponse {
+        $this->ensureCustomerBelongsToAccount($account, $customer);
+        $classPassPlan = $account->classPassPlans()->whereKey($request->validated('class_pass_plan_id'))->firstOrFail();
+        abort_unless($account->hasScheduleKindEnabled($classPassPlan->schedule_kind), 404);
+        $promotion = $promoCodes->quote($account, $classPassPlan, $customer, $request->validated('promo_code'));
+        $quote = $promotion['quote'];
+
+        return response()->json([
+            'code' => $promotion['promoCode']->code,
+            'name' => $promotion['promoCode']->name,
+            'subtotal_cents' => $quote->subtotalCents,
+            'discount_cents' => $quote->discountCents,
+            'total_cents' => $quote->totalCents,
+            'currency' => $classPassPlan->currency,
+            'requires_payment' => $quote->totalCents > 0,
+        ]);
     }
 
     public function backfill(Account $account, Customer $customer, ReconcileUnreservedCustomerBookingsForIssuedClassPass $reconcileUnreservedCustomerBookings): RedirectResponse
